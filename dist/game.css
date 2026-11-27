@@ -1,0 +1,178 @@
+:root {
+  color-scheme: dark;
+  background: #0b1424;
+  color: #eef5ff;
+  --accent: #6be2d5;
+  --muted: #aabbd3;
+  --line: #405476;
+  --panel: #15253f;
+  --light: #eef5ff;
+  --gold: #ffc975;
+}
+
+body {
+  min-height: 100svh;
+  background: radial-gradient(ellipse at 50% -16%, #2b4169 0%, #0b1424 68%);
+}
+
+.topbar { background: #0c172bbf; border-color: #354666; }
+[data-scene="practice"] .topbar, [data-scene="tap"] .topbar {
+  position: sticky; top: 0; z-index: 2; backdrop-filter: blur(12px);
+}
+.topbar-inner, .game-scene { max-width: 1008px; }
+.topbar-inner { min-height: 68px; }
+.brand-mark {
+  width: 36px; height: 36px; border-radius: 11px; color: #10283c;
+  background: var(--accent); box-shadow: 0 3px 0 #34777e;
+}
+.brand { color: var(--light); font-weight: 800; }
+#play-indicator {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: 6px;
+  color: #97efe4; font-size: .82rem; white-space: nowrap;
+}
+#play-indicator::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+button:focus-visible { outline-color: var(--gold); }
+.topbar .sound-toggle, #pause-training { min-height: 40px; padding-inline: 12px; white-space: nowrap; }
+.game-scene {
+  padding: clamp(22px, 4vw, 44px) clamp(18px, 4vw, 44px) 36px;
+  margin: 20px auto 28px; min-height: min(680px, calc(100svh - 122px));
+  border: 1px solid #405476; border-radius: 26px;
+  background: linear-gradient(156deg, #213554, #132138 58%);
+  box-shadow: 0 14px 0 #080f1d, 0 32px 80px #03091288, inset 0 1px 0 #92adce2b;
+}
+#training-mode { margin: 0 0 14px; }
+h1 {
+  margin: 0 0 7px; color: var(--light); font-size: clamp(1.8rem, 5vw, 2.75rem);
+  font-weight: 800; line-height: 1.2;
+}
+#title:focus { outline: none; }
+.intro { margin: 0 0 22px; color: var(--muted); }
+.intro:empty { display: none; }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: inset 0 1px 0 #c1dbff15, 0 6px 0 #0c1527ab;
+}
+.button { border-radius: 9px; font-weight: 750; }
+.primary {
+  color: #08242f; background: #7deadd; border-color: #9bf2e8;
+  box-shadow: 0 3px 0 #36797d;
+}
+.primary:hover:not(:disabled) { background: #a4fff0; color: #08242f; }
+.secondary { color: var(--light); background: #243858; border-color: #526789; }
+.secondary:hover:not(:disabled) { background: #354d72; }
+.button:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+#cloud-training-link { display: block; margin-top: 9px; text-decoration: none; text-align: center; }
+.coach {
+  padding: 12px; background: #203f49; border: 1px solid #456d73; color: #f0fffc;
+}
+.coach h2 { color: #a9f0de; }
+.teacher-heading button { color: #a9f0de; }
+.audio-credit { margin-top: 24px; }
+.audio-credit a { color: #95ddd6; }
+[data-scene="practice"] .audio-credit, [data-scene="tap"] .audio-credit { display: none; }
+
+.checkin-card, .session-card { width: min(100%, 780px); margin-inline: auto; }
+.checkin-card { padding: clamp(22px, 5vw, 42px); }
+.checkin-stamp { min-height: 148px; }
+.checkin-date { color: #b8cce6; font-variant-numeric: tabular-nums; }
+#stamp-today {
+  flex-basis: min(8.1rem, 40%); color: #382a16; background: #ffcf88; border: 2px dashed #f4ae62;
+  box-shadow: inset 0 0 0 5px #563b23cc, 0 5px 0 #0a1426; font-size: 1rem;
+}
+#stamp-today:not(:disabled):hover { background: #ffe0ab; }
+#stamp-today.stamped { background: #293f59; color: #ffce8b; box-shadow: inset 0 0 0 5px #14243b; }
+.checkin-card .teacher-portrait, .session-card .teacher-portrait { flex-basis: 86px; }
+
+.training-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.training-card {
+  grid-template-rows: auto auto 1fr; align-content: start; gap: 7px; min-height: 136px;
+  padding: 14px; color: var(--light); background: #24395b; border: 1px solid #546d92;
+  box-shadow: 0 5px 0 #0d182c, inset 0 1px 0 #b4d4ff20;
+}
+.training-card:hover { background: #2d4871; border-color: #8cabc9; }
+.training-card b {
+  display: grid; place-items: center; width: fit-content; min-width: 2.6rem; height: 2.4rem; padding-inline: 6px;
+  border-radius: 8px; color: #0f2535; background: #89e8dd; font-size: 1.1rem; font-variant-numeric: tabular-nums;
+}
+.training-card[data-write="recall"] b, .training-card[data-tap="shapes"] b, .training-card[data-tap="sequence"] b { background: #c8baff; }
+.training-card[data-tap="multiples"] b, .training-card[data-tap="focus"] b { background: var(--gold); }
+.training-card span { color: #bed0eb; line-height: 1.4; }
+.training-card:active { transform: translateY(3px); box-shadow: 0 2px 0 #0d182c; }
+.menu-extras { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 26px; }
+.menu-extras .button { background: #182b48; }
+
+[data-scene="practice"] .intro, [data-scene="tap"] .intro { font-size: .94rem; margin-bottom: 16px; }
+.workspace { grid-template-columns: minmax(0, 2.5fr) minmax(222px, 1fr); }
+.question-slot, .number {
+  background: radial-gradient(ellipse at 50% 110%, #233e60, #0c192c 83%);
+  border: 1px solid #435d80; color: #f2fcff; text-shadow: 0 0 18px #83e5e94a;
+  box-shadow: inset 0 2px 4px #0005;
+}
+.question-slot { min-height: 98px; }
+.question-slot[data-variant="sum"] { font-size: clamp(1.3rem, 5vw, 2.65rem); }
+.number { min-height: 86px; }
+.practice-progress { margin-bottom: 15px; }
+.practice-progress span, .training-toolbar span {
+  color: var(--gold); font-variant-numeric: tabular-nums; font-weight: 750;
+}
+.training-toolbar { justify-content: flex-end; min-height: 20px; }
+.training-rule { margin-top: 10px; }
+.training-game .question-slot { min-height: clamp(110px, 22vw, 166px); }
+.training-tiles button {
+  min-height: 72px; background: #263b62; color: #dbedff; border-color: #5778a3;
+  box-shadow: 0 3px 0 #0a1324;
+}
+.training-tiles button.lit, .training-tiles button:active { background: var(--gold); color: #3b2b1a; }
+.practice-feedback[data-tone="correct"] { color: #9df1ce; }
+.practice-feedback[data-tone="retry"] { color: #ffc3a6; }
+.paper {
+  border: 2px solid #7595b0;
+  background: radial-gradient(circle, #aabfd8 1px, transparent 1px) 50% 50% / 21px 21px, #edf5fa;
+}
+.pad-hint { color: #436184; }
+#pass-answer { white-space: nowrap; }
+.actions { flex-wrap: wrap; }
+.record-stats div { background: #243a60; }
+.record-stats dd { color: #e9f7ff; }
+.record-awards li { background: #253755; }
+.record-awards .earned { color: #aaffd9; background: #1f4845; }
+.calendar-day.practiced { color: #afffe0; background: #2d5650; }
+.calendar-day.stamped { border-color: #cf9c69; color: #ffcf99; }
+.chart-heading select { background: #223759; color: var(--light); }
+.chart-current { color: #9af1e5; }
+.chart-meter { background: #243957; }
+.chart-current .chart-meter::before { background: #7deadd; }
+.chart-baseline .chart-meter::before { background: #a9acee; }
+.session-comparison { padding-top: 14px; margin-top: 16px; border-top: 1px solid var(--line); }
+.session-stats dd { font-size: clamp(1.25rem, 3vw, 1.9rem); }
+.session-actions { margin-top: 18px; }
+
+#pause-dialog {
+  width: min(430px, calc(100% - 32px)); padding: 24px; color: var(--light);
+  border: 1px solid #6c88b4; border-radius: 16px; background: #1d3152;
+  box-shadow: 0 12px 50px #0009;
+}
+#pause-dialog::backdrop { background: #030710d9; backdrop-filter: blur(5px); }
+#pause-dialog h2 { font-size: 1.4rem; color: var(--gold); }
+#pause-note { color: var(--muted); line-height: 1.6; }
+.pause-actions { display: grid; gap: 12px; margin-top: 22px; }
+
+@media (max-width: 1024px) {
+  .game-scene { margin-inline: 16px; }
+}
+@media (max-width: 720px) {
+  .topbar-inner { padding-inline: 12px; min-height: 58px; gap: 8px; }
+  .topbar .brand-mark { height: 30px; width: 30px; }
+  .game-scene { min-height: calc(100svh - 86px); margin: 9px 8px 16px; border-radius: 17px; padding-inline: 13px; }
+  .workspace, .records-grid { grid-template-columns: minmax(0, 1fr); }
+  .training-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .training-card { min-height: 111px; padding: 10px; }
+  .menu-extras { margin-top: 22px; }
+  .menu-extras .button { font-size: .8rem; padding-inline: 8px; }
+  .card { padding: 13px; }
+  .question-slot { min-height: 72px; }
+  [data-scene="tap"] .brand, [data-scene="practice"] .brand { display: none; }
+  #play-indicator { margin-left: 0; }
+  .checkin-card .teacher-portrait, .session-card .teacher-portrait { flex-basis: 62px; }
+  .session-actions > .button { flex: 1 1 auto; min-width: 0; }
+}

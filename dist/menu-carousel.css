@@ -1,0 +1,207 @@
+/* The menu follows the supplied ruled-paper sketch. Training opens on a separate page. */
+body[data-scene="training"] .game-scene {
+  min-height: calc(100svh - 108px);
+  border: 1px solid #455861;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #20272d 0,
+    #20272d 48px,
+    #35444b 49px,
+    #20272d 50px
+  );
+  box-shadow: 8px 9px 0 #07171b, 0 26px 60px #07121999;
+}
+body[data-scene="training"] .game-scene::before,
+body[data-scene="training"] .game-scene::after,
+body[data-scene="training"] .journey,
+body[data-scene="training"] .audio-credit { display: none; }
+body[data-scene="training"] #title,
+body[data-scene="training"] #helper {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#training-menu {
+  max-width: 100%;
+  color: #edf2ee;
+}
+.menu-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 71px;
+  padding: 8px 0 12px;
+  border-bottom: 1px solid #6d8284;
+}
+.menu-status img {
+  display: block;
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  border: 2px solid #dce8db;
+  border-radius: 50%;
+  background: #e5ede4;
+}
+.menu-status div { display: grid; gap: 2px; }
+.menu-status div span {
+  color: #b9d1ca;
+  font-size: .78rem;
+  letter-spacing: .12em;
+}
+.menu-status strong {
+  color: #f3f1e8;
+  font-size: 1.05rem;
+  letter-spacing: .03em;
+}
+.menu-stamp {
+  margin-left: auto;
+  padding: 6px 11px;
+  border: 1px solid #c7816b;
+  border-radius: 50%;
+  color: #e9ad98;
+  font-size: .75rem;
+  font-weight: 700;
+  transform: rotate(-8deg);
+}
+.menu-carousel {
+  display: grid;
+  grid-template-columns: minmax(70px, 115px) minmax(0, 1fr) minmax(70px, 115px);
+  align-items: center;
+  gap: 14px;
+  margin-top: clamp(26px, 5vw, 56px);
+}
+.menu-arrow {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 124px;
+  padding: 9px 3px;
+  border: 0;
+  border-radius: 2px;
+  background: #2b393f;
+  color: #e7f0e9;
+  transition: background-color .15s ease, transform .15s ease;
+}
+.menu-arrow span { font-size: 3.5rem; font-weight: 300; line-height: .9; }
+.menu-arrow small { max-width: 100%; font-size: .77rem; line-height: 1.35; text-align: center; }
+.menu-arrow:hover { background: #36534f; }
+.menu-arrow:active { transform: scale(.96); }
+.menu-sheet {
+  position: relative;
+  min-width: 0;
+  min-height: 395px;
+  padding: 24px clamp(20px, 4vw, 44px) 34px;
+  border: 1px solid #8aa39e;
+  background: #25343a;
+  box-shadow: inset 0 0 0 5px #25343a, inset 0 0 0 6px #506862, 5px 6px 0 #111b20;
+  touch-action: pan-y;
+  overflow: hidden;
+}
+.menu-index {
+  margin: 0 0 15px;
+  color: #b9d0c8;
+  font: 700 .76rem/1.4 Georgia, serif;
+  letter-spacing: .2em;
+}
+.menu-page h2 {
+  color: #f5f4e9;
+  font-size: clamp(1.55rem, 4vw, 2.3rem);
+  letter-spacing: .04em;
+}
+.menu-page-intro {
+  margin: 7px 0 23px;
+  color: #c5d6d2;
+  line-height: 1.6;
+}
+.menu-page .training-grid,
+.menu-page .menu-extras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid #6c8984;
+}
+.menu-page .training-card {
+  min-height: 94px;
+  color: #eff4ee;
+  border-bottom: 1px solid #58736e;
+}
+.menu-page .training-card:hover {
+  color: #fff;
+  background: #33534d;
+  border-color: #91b8a6;
+}
+.menu-page .training-card b,
+.menu-page .training-card[data-write="recall"] b,
+.menu-page .training-card[data-tap="shapes"] b,
+.menu-page .training-card[data-tap="sequence"] b,
+.menu-page .training-card[data-tap="multiples"] b,
+.menu-page .training-card[data-tap="focus"] b {
+  color: #163b37;
+  background: #b9d9c8;
+  border-color: #c9e4d4;
+}
+.menu-page .training-card span { color: #c5d5ce; }
+.menu-swipe-hint {
+  margin: 24px 0 0;
+  color: #b7c8c1;
+  font-size: .84rem;
+  text-align: center;
+}
+.menu-enter-right { animation: menu-from-right .23s ease-out both; }
+.menu-enter-left { animation: menu-from-left .23s ease-out both; }
+@keyframes menu-from-right {
+  from { transform: translateX(28px); opacity: .72; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes menu-from-left {
+  from { transform: translateX(-28px); opacity: .72; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@media (max-width: 720px) {
+  body[data-scene="training"] .game-scene {
+    min-height: calc(100svh - 79px);
+    margin: 8px 6px 18px;
+    padding: 16px 12px 28px;
+  }
+  .menu-carousel {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 4px;
+    margin-top: 24px;
+  }
+  .menu-arrow {
+    min-height: 100px;
+    padding: 3px;
+    background: #2b3b40;
+  }
+  .menu-arrow span { font-size: 2.8rem; }
+  .menu-arrow small { display: none; }
+  .menu-sheet {
+    min-height: 475px;
+    padding: 21px 18px 25px;
+    box-shadow: inset 0 0 0 4px #25343a, inset 0 0 0 5px #506862;
+  }
+  .menu-page .training-grid,
+  .menu-page .menu-extras { grid-template-columns: minmax(0, 1fr); }
+  .menu-page .training-card { min-height: 76px; }
+  .menu-page .training-card span { font-size: .83rem; }
+  .menu-page-intro { margin-bottom: 15px; font-size: .9rem; }
+  .menu-swipe-hint { margin-top: 20px; font-size: .78rem; }
+}
+@media (max-width: 390px) {
+  .menu-status strong { font-size: .92rem; }
+  .menu-status img { width: 46px; height: 46px; }
+  .menu-sheet { padding-inline: 12px; }
+  .menu-page .training-card { gap: 1px 8px; padding-inline: 4px; }
+  .menu-page .training-card strong { font-size: .94rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-enter-right, .menu-enter-left { animation: none; }
+  .menu-arrow { transition: none; }
+}

@@ -1,0 +1,12 @@
+.venv/
+.deps/
+.downloads/
+.preview/
+__pycache__/
+data/
+checkpoints/
+node_modules/
+.vercel/
+.env*
+cloud/generated/
+README.md

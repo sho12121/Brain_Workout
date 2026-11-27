@@ -1,0 +1,16 @@
+{
+  "name": "hirameki-training",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "build": "node scripts/build-worker.mjs"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0",
+    "@vercel/sandbox": "5.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

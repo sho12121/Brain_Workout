@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1424">
+  <meta name="description" content="手書きの計算と、数字や図形を使った記憶練習。">
+  <title>ひらめき練習室</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./game.css">
+  <link rel="stylesheet" href="./design.css">
+  <link rel="stylesheet" href="./menu-carousel.css">
+  <link rel="stylesheet" href="./mobile-play.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <span class="brand">ひらめき練習室</span>
+      <span id="play-indicator" hidden>プレイ中</span>
+      <button type="button" class="button secondary sound-toggle" id="sound-toggle"
+        aria-label="効果音と先生の声" aria-pressed="true">サウンドオン</button>
+      <button type="button" class="button secondary" id="pause-training" hidden>一時停止</button>
+    </div>
+  </header>
+  <main class="game-scene">
+    <ol class="journey" aria-label="今日の進み方">
+      <li data-journey="checkin"><span>01</span> 日記をつける</li>
+      <li data-journey="training"><span>02</span> 練習する</li>
+      <li data-journey="session"><span>03</span> 記録を見る</li>
+    </ol>
+    <button type="button" class="button secondary" id="training-mode" hidden>メニューに戻る</button>
+    <h1 id="title" tabindex="-1">今日の日記</h1>
+    <p id="helper" class="intro">スタンプを押してから、練習を始めましょう。</p>
+    <section class="card checkin-card" id="checkin-panel" aria-label="今日のスタンプ">
+      <div class="checkin-stamp">
+        <div>
+          <p class="checkin-date" id="checkin-date"></p>
+          <h2>出席スタンプ</h2>
+          <p id="checkin-feedback" role="status"></p>
+        </div>
+        <button type="button" id="stamp-today">スタンプを押す</button>
+      </div>
+      <div id="checkin-coach" class="coach" hidden></div>
+      <div class="training-actions"><button type="button" class="button primary" id="checkin-continue" hidden>種目を選ぶ</button></div>
+    </section>
+    <div class="workspace" id="handwriting-workspace" hidden>
+      <section class="card writing" aria-labelledby="writing-title">
+        <div id="practice-box" class="practice-box">
+          <div class="practice-progress">
+            <progress id="progress" max="20" value="0" aria-label="進んだ問題数"></progress>
+            <span id="question-count"></span>
+          </div>
+          <p class="memory-note" id="memory-note" hidden></p>
+          <div id="question" class="question-slot" aria-live="polite" aria-atomic="true"></div>
+          <div class="training-actions" id="memory-warmup" hidden>
+            <button type="button" class="button primary" id="memory-next">覚えた</button>
+          </div>
+        </div>
+        <div id="answer-area">
+          <div class="writing-header">
+            <h2 id="writing-title">手書き入力</h2>
+            <span>1〜2桁</span>
+          </div>
+          <div class="paper">
+            <canvas id="pad" width="640" height="278" aria-label="手書き入力欄"></canvas>
+            <span class="pad-hint" id="pad-hint" aria-hidden="true">ここに書く</span>
+          </div>
+          <div class="actions">
+            <button type="button" class="button secondary" id="clear" disabled>消す</button>
+            <button type="button" class="button secondary" id="pass-answer" hidden>パス</button>
+            <p id="practice-feedback" class="practice-feedback" role="status">モデルを読み込んでいます。</p>
+            <button type="button" class="button primary" id="submit" disabled hidden>認識する</button>
+          </div>
+        </div>
+      </section>
+      <aside class="card side">
+        <div id="result-box">
+          <h2>認識結果</h2>
+          <output id="result" for="pad" class="number" aria-label="読み取った数字">—</output>
+          <p id="recognition-status" class="status" role="status">モデルを読み込んでいます。</p>
+        </div>
+        <div id="practice-coach" class="coach"></div>
+        <div id="collection-box" hidden>
+          <h2>書く数字</h2>
+          <div id="prompt" class="number" aria-live="polite">—</div>
+          <button type="button" id="skip" class="button secondary">別の数字にする</button>
+          <p id="collection-status" class="status" role="status"></p>
+          <div class="data">
+            <span>保存した枚数</span>
+            <strong id="count">0枚</strong>
+          </div>
+          <button type="button" id="download" class="button secondary export" disabled>学習データを書き出す</button>
+          <a class="button secondary export" id="cloud-training-link" href="./training-admin.html">クラウド追加学習</a>
+        </div>
+      </aside>
+    </div>
+    <section id="training-panel" hidden aria-label="練習種目">
+      <div id="training-menu">
+        <div class="menu-status">
+          <img src="./teacher/mouth-closed.png" alt="" width="1312" height="1199">
+          <div><span>今日の練習</span><strong id="menu-date"></strong></div>
+          <span class="menu-stamp">出席済み</span>
+        </div>
+        <div class="menu-carousel" aria-label="練習メニュー">
+          <button type="button" id="menu-prev" class="menu-arrow" aria-label="前のページ">
+            <span aria-hidden="true">‹</span><small id="menu-prev-label"></small>
+          </button>
+          <div class="menu-sheet" id="menu-sheet">
+            <p class="menu-index" id="menu-page-number" role="status"></p>
+            <section class="menu-page" data-menu-page="0" aria-labelledby="menu-page-write">
+              <h2 id="menu-page-write">鬼トレ</h2>
+              <p class="menu-page-intro">手書きで答える、今日の主役の練習です。</p>
+              <div class="training-grid">
+                <button class="training-card" type="button" data-write="sprint20"><b aria-hidden="true">20</b><strong>計算20問</strong><span>短いタイムアタック</span></button>
+                <button class="training-card" type="button" data-write="sprint100"><b aria-hidden="true">100</b><strong>計算100問</strong><span>ペースを保って解く</span></button>
+                <button class="training-card" type="button" data-write="recall"><b aria-hidden="true">↻</b><strong>答えのバトン</strong><span>少し前の答えを思い出す</span></button>
+                <button class="training-card" type="button" data-write="sum"><b aria-hidden="true">＋</b><strong>まとめ足し</strong><span>出ている数を全部足す</span></button>
+              </div>
+            </section>
+            <section class="menu-page" data-menu-page="1" aria-labelledby="menu-page-tap" hidden>
+              <h2 id="menu-page-tap">補助トレーニング</h2>
+              <p class="menu-page-intro">見て判断し、指先でテンポよく答えます。</p>
+              <div class="training-grid">
+                <button class="training-card" type="button" data-tap="multiples"><b aria-hidden="true">×</b><strong>倍数ジャッジ</strong><span>倍数かどうかを判定</span></button>
+                <button class="training-card" type="button" data-tap="shapes"><b aria-hidden="true">◆</b><strong>図形リレー</strong><span>少し前の図形と比べる</span></button>
+                <button class="training-card" type="button" data-tap="sequence"><b aria-hidden="true">✦</b><strong>ひかりの順番</strong><span>光った位置を順に押す</span></button>
+                <button class="training-card" type="button" data-tap="focus"><b aria-hidden="true">6</b><strong>集中チャレンジ</strong><span>6秒以内の判断を続ける</span></button>
+              </div>
+            </section>
+            <section class="menu-page" data-menu-page="2" aria-labelledby="menu-page-tools" hidden>
+              <h2 id="menu-page-tools">日記と道具</h2>
+              <p class="menu-page-intro">記録を振り返ったり、数字の読み取りを試したりできます。</p>
+              <nav class="training-grid menu-extras" aria-label="日記と道具">
+                <button type="button" class="training-card" id="checkin-mode"><b aria-hidden="true">日</b><strong>今日の日記</strong><span>出席スタンプを見る</span></button>
+                <button type="button" class="training-card" id="records-mode"><b aria-hidden="true">録</b><strong>練習記録</strong><span>成績の変化を振り返る</span></button>
+                <button type="button" class="training-card" id="recognition-mode"><b aria-hidden="true">数</b><strong>数字を読む</strong><span>手書き認識を試す</span></button>
+                <button type="button" class="training-card" id="collection-mode"><b aria-hidden="true">集</b><strong>学習データを集める</strong><span>認識モデルを育てる</span></button>
+              </nav>
+            </section>
+          </div>
+          <button type="button" id="menu-next" class="menu-arrow" aria-label="次のページ">
+            <span aria-hidden="true">›</span><small id="menu-next-label"></small>
+          </button>
+        </div>
+        <p class="menu-swipe-hint">左右のボタンでページを切り替えられます。スマートフォンでは横にスワイプできます。</p>
+      </div>
+      <div id="training-game" class="card training-game" hidden>
+        <div class="training-toolbar">
+          <span id="training-count"></span>
+        </div>
+        <p id="training-rule" class="training-rule"></p>
+        <div id="training-stimulus" class="question-slot" aria-live="polite"></div>
+        <progress id="focus-time" max="6" value="6" aria-label="この問題の残り時間" hidden></progress>
+        <div id="tap-controls">
+          <div id="training-choices" class="training-actions">
+            <button type="button" class="button secondary" id="training-no"></button>
+            <button type="button" class="button primary" id="training-yes"></button>
+          </div>
+          <div id="training-tiles" class="training-tiles" hidden>
+            <button type="button" data-tile="0" aria-label="左上">●</button><button type="button" data-tile="1" aria-label="中央上">▲</button><button type="button" data-tile="2" aria-label="右上">■</button>
+            <button type="button" data-tile="3" aria-label="左下">◆</button><button type="button" data-tile="4" aria-label="中央下">✦</button><button type="button" data-tile="5" aria-label="右下">⬟</button>
+          </div>
+          <div class="training-actions"><button type="button" class="button primary" id="training-ready" hidden></button></div>
+        </div>
+        <p id="training-message" class="session-result" role="status"></p>
+        <div id="training-coach" class="coach"></div>
+      </div>
+    </section>
+    <section class="card session-card" id="session-panel" hidden aria-label="今回の練習結果">
+      <dl class="record-stats session-stats">
+        <div><dt>成績</dt><dd id="session-score"></dd></div>
+        <div><dt>所要時間</dt><dd id="session-elapsed"></dd></div>
+      </dl>
+      <p id="session-detail" class="training-rule"></p>
+      <div class="coach" id="session-coach"></div>
+      <div class="session-comparison">
+        <h2>過去の記録と比較</h2>
+        <p id="session-comparison"></p>
+        <p class="training-rule" id="session-chart-unit"></p>
+        <ol class="record-chart" id="session-chart"></ol>
+      </div>
+      <div class="training-actions session-actions">
+        <button type="button" class="button secondary" id="session-records">練習記録</button>
+        <button type="button" class="button secondary" id="session-retry">もう一度練習する</button>
+        <button type="button" class="button primary" id="session-training">種目を選ぶ</button>
+      </div>
+    </section>
+    <section id="records-panel" class="records-grid" hidden aria-label="練習記録">
+      <div class="card">
+        <h2>練習カレンダー</h2>
+        <dl class="record-stats">
+          <div><dt>出席した日</dt><dd id="record-days"></dd></div>
+          <div><dt>連続出席</dt><dd id="record-streak"></dd></div>
+          <div><dt>完了した練習</dt><dd id="record-total"></dd></div>
+        </dl>
+        <p id="record-month" class="training-rule"></p>
+        <div id="record-calendar" class="training-calendar"></div>
+        <p class="training-rule calendar-legend">丸印はスタンプ、緑の背景は練習した日</p>
+      </div>
+      <div class="card">
+        <h2>達成バッジ</h2>
+        <ul id="record-awards" class="record-awards"></ul>
+      </div>
+      <div class="card record-history">
+        <h2>最近の練習</h2>
+        <p id="record-empty">練習を終えると、ここに記録が残ります。</p>
+        <ul id="record-recent"></ul>
+        <div id="record-bests-box" hidden><h2>種目別ベスト</h2><ul id="record-bests"></ul></div>
+      </div>
+      <div class="card record-history" id="record-chart-box" hidden>
+        <div class="chart-heading">
+          <h2>成績の推移</h2>
+          <label for="record-chart-kind">種目
+            <select id="record-chart-kind"></select>
+          </label>
+        </div>
+        <p class="training-rule" id="record-chart-unit"></p>
+        <ol class="record-chart" id="record-chart"></ol>
+      </div>
+    </section>
+    <p class="audio-credit">効果音「クイズ ピンポン05-1」 <a href="https://otologic.jp/free/se/quiz01.html">OtoLogic</a>
+      · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>（音量と再生範囲を調整）</p>
+    <template id="teacher-template">
+      <div class="teacher-portrait" aria-hidden="true">
+        <img src="./teacher/mouth-closed.png" alt="" width="1312" height="1199">
+        <img class="teacher-mouth-open" src="./teacher/mouth-open.png" alt="" width="1312" height="1199">
+      </div>
+      <div class="teacher-dialogue">
+        <div class="teacher-heading"><h2>先生からひとこと</h2><button type="button" data-dialogue-replay>もう一度</button></div>
+        <p><span data-dialogue-text aria-hidden="true"></span><span class="sr-only" data-dialogue-announcement role="status"></span></p>
+      </div>
+    </template>
+  </main>
+  <dialog id="pause-dialog" aria-labelledby="pause-title" aria-describedby="pause-note">
+    <h2 id="pause-title">一時停止</h2>
+    <p id="pause-note">中断すると、この練習の途中経過は記録されません。</p>
+    <div class="pause-actions">
+      <button type="button" class="button primary" id="resume-training" autofocus>練習を続ける</button>
+      <button type="button" class="button secondary" id="quit-training">中断してメニューへ</button>
+    </div>
+  </dialog>
+</body>
+</html>

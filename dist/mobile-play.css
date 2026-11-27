@@ -1,0 +1,159 @@
+/* On a phone, the question stays above and all repeated input stays within thumb reach. */
+@media (max-width: 720px) {
+  body[data-scene="practice"] .game-scene,
+  body[data-scene="tap"] .game-scene {
+    padding-bottom: calc(48svh + 20px);
+  }
+  body[data-scene="practice"] .journey,
+  body[data-scene="tap"] .journey { display: none; }
+  body[data-scene="practice"] #helper,
+  body[data-scene="tap"] #helper {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  body[data-scene="practice"] #title,
+  body[data-scene="tap"] #title {
+    margin-bottom: 16px;
+    font-size: clamp(1.4rem, 6vw, 1.9rem);
+  }
+
+  body[data-scene="practice"] #answer-area,
+  body[data-scene="practice"] #memory-warmup,
+  body[data-scene="tap"] #tap-controls {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 4;
+    height: 47svh;
+    min-height: 290px;
+    max-height: 430px;
+    padding: 14px max(18px, env(safe-area-inset-right))
+      max(14px, env(safe-area-inset-bottom))
+      max(18px, env(safe-area-inset-left));
+    border-top: 3px solid #4b8778;
+    box-shadow: 0 -12px 28px #0e2a2940;
+  }
+  body[data-scene="practice"] #answer-area {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    background: #f8f6ed;
+  }
+  body[data-scene="practice"] .writing {
+    padding: 14px;
+    box-shadow: none;
+  }
+  body[data-scene="practice"] .practice-box { margin-bottom: 0; }
+  body[data-scene="practice"] .question-slot { min-height: 105px; }
+  body[data-scene="practice"] .writing-header { margin: 0; }
+  body[data-scene="practice"] .paper {
+    width: min(100%, 560px);
+    justify-self: center;
+    align-self: center;
+  }
+  body[data-scene="practice"] #pad { width: 100%; }
+  body[data-scene="practice"] .actions {
+    align-items: center;
+    margin: 0;
+  }
+  body[data-scene="practice"] .actions .button { min-height: 48px; }
+  body[data-scene="practice"] .practice-feedback {
+    flex: 1 1 auto;
+    text-align: right;
+  }
+  body[data-scene="practice"] .side {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  body[data-scene="practice"] .side #result-box { display: none; }
+  body[data-scene="practice"] .side #practice-coach {
+    margin: 0;
+    padding: 9px 12px;
+  }
+  body[data-scene="practice"] .side .teacher-portrait { flex-basis: 48px; }
+  body[data-scene="practice"] .side .coach p { min-height: 1.6em; font-size: .9rem; }
+  body[data-scene="practice"] #memory-warmup {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: #f8f6ed;
+  }
+  body[data-scene="practice"] #memory-next {
+    width: min(100%, 360px);
+    min-height: 76px;
+    margin-bottom: 16px;
+    font-size: 1.15rem;
+  }
+
+  body[data-scene="tap"] .training-game {
+    padding: 16px;
+    box-shadow: none;
+  }
+  body[data-scene="tap"] .training-game .question-slot {
+    min-height: clamp(112px, 17svh, 154px);
+    font-size: clamp(2.7rem, 11vw, 4.2rem);
+  }
+  body[data-scene="tap"] #training-coach {
+    margin-top: 16px;
+    padding: 9px 12px;
+  }
+  body[data-scene="tap"] #training-coach .teacher-portrait { flex-basis: 48px; }
+  body[data-scene="tap"] #training-coach p { min-height: 1.6em; font-size: .9rem; }
+  body[data-scene="tap"] #tap-controls {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #e9f0e8;
+  }
+  body[data-scene="tap"] #training-choices {
+    width: min(100%, 560px);
+    margin-inline: auto;
+    gap: 12px;
+  }
+  body[data-scene="tap"] #training-choices .button {
+    min-height: clamp(112px, 20svh, 168px);
+    font-size: 1.25rem;
+  }
+  body[data-scene="tap"] #training-tiles {
+    width: min(100%, 480px);
+    margin-inline: auto;
+    gap: 11px;
+  }
+  body[data-scene="tap"] #training-tiles button {
+    min-height: clamp(72px, 10svh, 104px);
+    font-size: 2rem;
+  }
+  body[data-scene="tap"] #tap-controls > .training-actions {
+    justify-content: center;
+    width: 100%;
+  }
+  body[data-scene="tap"] #training-ready {
+    width: min(100%, 360px);
+    min-height: 92px;
+    font-size: 1.2rem;
+  }
+}
+
+@media (max-width: 390px) and (max-height: 700px) {
+  body[data-scene="practice"] #answer-area,
+  body[data-scene="practice"] #memory-warmup,
+  body[data-scene="tap"] #tap-controls {
+    min-height: 270px;
+    padding-top: 10px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  body[data-scene="tap"] #training-choices .button { min-height: 100px; }
+  body[data-scene="tap"] #training-tiles button { min-height: 64px; }
+  body[data-scene="practice"] .writing { padding: 10px; }
+  body[data-scene="practice"] .question-slot { min-height: 78px; }
+  body[data-scene="practice"] .practice-progress { margin-bottom: 7px; }
+  body[data-scene="tap"] .training-game { padding: 11px; }
+  body[data-scene="tap"] .training-game .question-slot { min-height: 82px; }
+  body[data-scene="tap"] .training-rule { margin: 8px 0 6px; }
+  body[data-scene="tap"] #training-coach { margin-top: 8px; }
+}
