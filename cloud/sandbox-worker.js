@@ -2,8 +2,9 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { artifactPath, jobPath, releaseJob, writeBlob, writeJson } from "./blob-store.js";
 
-const { BLOB_READ_WRITE_TOKEN: blobToken, ...commandEnvironment } = process.env;
-if (!blobToken) throw new Error("Blob credential missing");
+const { BLOB_READ_WRITE_TOKEN: blobToken, VERCEL_OIDC_TOKEN: oidcToken,
+  BLOB_STORE_ID: storeId, ...commandEnvironment } = process.env;
+if (!blobToken && !(oidcToken && storeId)) throw new Error("Blob credential missing");
 const job = JSON.parse(await readFile("job.json", "utf8"));
 
 function run(command, args) {

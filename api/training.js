@@ -1,5 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { BlobError } from "@vercel/blob";
 import * as storage from "../cloud/blob-store.js";
 import { launchJob } from "../cloud/launch-job.js";
 import { maxUploadBytes, validateSamples } from "../cloud/dataset.js";
@@ -8,7 +9,7 @@ const jobId = /^[0-9]{13}-[0-9a-f]{32}$/;
 const adminKey = /^[A-Za-z0-9]{8}$/;
 const digest = (value) => createHash("sha256").update(value).digest();
 const json = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
-const unavailable = () => json({ error: "クラウド学習の設定が完了していません。" }, 503);
+const missingStore = () => json({ error: "クラウド学習の保存先が未設定です。VercelのStorageで非公開Blobをこのプロジェクトに接続してください。" }, 503);
 
 function currentStatus(job) {
   if (["queued", "running"].includes(job.status) && job.expiresAt <= Date.now()) {
@@ -21,7 +22,7 @@ export function createTrainingHandler({
   store = storage,
   launch = launchJob,
   token = () => process.env.TRAINING_ADMIN_TOKEN,
-  configured = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+  configured = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN),
   seedHashes = async () => JSON.parse(await readFile(new URL("../cloud/base-sample-hashes.json", import.meta.url), "utf8")),
 } = {}) {
   async function start(request) {
@@ -93,7 +94,10 @@ export function createTrainingHandler({
 
   return async function training(request) {
     const secret = token();
-    if (!adminKey.test(secret || "") || !configured()) return unavailable();
+    if (!adminKey.test(secret || "")) {
+      return json({ error: "管理キーの設定が正しくありません。VercelのTRAINING_ADMIN_TOKENを半角英数字8文字にしてください。" }, 503);
+    }
+    if (!configured()) return missingStore();
     const supplied = request.headers.get("Authorization") || "";
     if (!timingSafeEqual(digest(supplied), digest(`Bearer ${secret}`))) {
       return json({ error: "管理キーが正しくありません。" }, 401);
@@ -112,6 +116,9 @@ export function createTrainingHandler({
       return json({ error: "この操作はサポートされていません。" }, 405);
     } catch (error) {
       console.error("Training API request failed", error.name);
+      if (error instanceof BlobError) {
+        return json({ error: "Blobストアに接続できません。VercelのStorageで、このプロジェクトに非公開Blobを接続してください。" }, 503);
+      }
       return json({ error: "クラウド学習に接続できませんでした。" }, 502);
     }
   };

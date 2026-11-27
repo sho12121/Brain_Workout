@@ -1,4 +1,5 @@
 import { Sandbox } from "@vercel/sandbox";
+import { getVercelOidcToken } from "@vercel/oidc";
 import { readFile } from "node:fs/promises";
 import { artifactPath, blob } from "./blob-store.js";
 
@@ -16,6 +17,17 @@ async function readBase(version) {
 }
 
 export async function launchJob(job, dataset, hashes) {
+  let blobEnvironment;
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    blobEnvironment = { BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN };
+  } else if (process.env.BLOB_STORE_ID) {
+    blobEnvironment = {
+      BLOB_STORE_ID: process.env.BLOB_STORE_ID,
+      VERCEL_OIDC_TOKEN: await getVercelOidcToken(),
+    };
+  } else {
+    throw new Error("Blob credential missing");
+  }
   const [base, ...files] = await Promise.all([
     readBase(job.baseVersion),
     ...sourceFiles.map(async ([path, source]) => ({ path, content: await readFile(source) })),
@@ -36,7 +48,7 @@ export async function launchJob(job, dataset, hashes) {
     ]);
     await sandbox.runCommand({
       cmd: "node", args: ["worker.mjs"], detached: true,
-      env: { BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN },
+      env: blobEnvironment,
     });
   } catch (error) {
     await sandbox.stop().catch(() => {});

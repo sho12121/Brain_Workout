@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@vercel/blob": "2.9.0",
+    "@vercel/oidc": "3.8.10",
     "@vercel/sandbox": "5.0.0"
   },
   "devDependencies": {

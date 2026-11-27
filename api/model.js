@@ -3,7 +3,7 @@ import * as storage from "../cloud/blob-store.js";
 const bundled = { version: "bundled", url: "/models/digits.onnx" };
 const noStore = { "Cache-Control": "no-store" };
 
-export function createModelHandler({ store = storage, configured = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN) } = {}) {
+export function createModelHandler({ store = storage, configured = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN) } = {}) {
   return async function model(request) {
     if (request.method !== "GET") return new Response(null, { status: 405, headers: noStore });
     const version = new URL(request.url).searchParams.get("v");
