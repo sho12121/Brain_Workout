@@ -17,8 +17,9 @@
     <h1>クラウド追加学習</h1>
     <p class="intro">手書きデータのJSONを送り、検証結果を確認してモデルを採用します。</p>
     <form id="admin-login" class="card admin-form">
-      <label for="admin-key">管理キー</label>
-      <input id="admin-key" type="password" required autocomplete="current-password">
+      <label for="admin-key">管理キー（半角英数字8文字）</label>
+      <input id="admin-key" type="password" required minlength="8" maxlength="8"
+        pattern="[A-Za-z0-9]{8}" title="半角英数字を8文字入力してください" autocomplete="current-password">
       <button class="button primary" type="submit">開く</button>
     </form>
     <p id="admin-status" class="admin-status" role="status"></p>

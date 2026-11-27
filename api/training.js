@@ -5,6 +5,7 @@ import { launchJob } from "../cloud/launch-job.js";
 import { maxUploadBytes, validateSamples } from "../cloud/dataset.js";
 
 const jobId = /^[0-9]{13}-[0-9a-f]{32}$/;
+const adminKey = /^[A-Za-z0-9]{8}$/;
 const digest = (value) => createHash("sha256").update(value).digest();
 const json = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 const unavailable = () => json({ error: "クラウド学習の設定が完了していません。" }, 503);
@@ -92,7 +93,7 @@ export function createTrainingHandler({
 
   return async function training(request) {
     const secret = token();
-    if (!secret || secret.length < 32 || !configured()) return unavailable();
+    if (!adminKey.test(secret || "") || !configured()) return unavailable();
     const supplied = request.headers.get("Authorization") || "";
     if (!timingSafeEqual(digest(supplied), digest(`Bearer ${secret}`))) {
       return json({ error: "管理キーが正しくありません。" }, 401);
