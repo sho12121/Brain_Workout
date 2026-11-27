@@ -7,7 +7,7 @@
   "functions": {
     "api/training.js": {
       "maxDuration": 60,
-      "includeFiles": "{train.py,cloud/train-job.py,cloud/base-digits.pt,cloud/base-sample-hashes.json,cloud/generated/worker.mjs}"
+      "includeFiles": "{train.py,cloud/train-job.py,cloud/base-digits.pt,cloud/base-sample-hashes.json,cloud/generated/worker.mjs,cloud/generated/sandbox-sdk.mjs}"
     }
   }
 }

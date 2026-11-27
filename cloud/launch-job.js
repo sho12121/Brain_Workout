@@ -1,4 +1,3 @@
-import { Sandbox } from "@vercel/sandbox";
 import { getVercelOidcToken } from "@vercel/oidc";
 import { readFile } from "node:fs/promises";
 import { artifactPath, blob } from "./blob-store.js";
@@ -17,6 +16,7 @@ async function readBase(version) {
 }
 
 export async function launchJob(job, dataset, hashes) {
+  const { Sandbox } = await import("./generated/sandbox-sdk.mjs");
   let blobEnvironment;
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     blobEnvironment = { BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN };
