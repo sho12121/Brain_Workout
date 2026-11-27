@@ -78,6 +78,7 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     menu.hidden = true;
     game.hidden = false;
     status.textContent = "";
+    status.classList.remove("sequence-correct");
     count.textContent = "";
     ready.hidden = choices.hidden = tileBoard.hidden = focusMeter.hidden = true;
     stimulus.hidden = false;
@@ -203,6 +204,7 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
 
   function showSequence() {
     displayRound();
+    status.classList.remove("sequence-correct");
     ready.hidden = true;
     stimulus.hidden = true;
     tileBoard.hidden = false;
@@ -247,6 +249,7 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
       correct = true;
       sound.play();
       status.textContent = "正解！";
+      status.classList.add("sequence-correct");
     } else {
       status.textContent = "順番が違いました。次は新しい並びです。";
     }
