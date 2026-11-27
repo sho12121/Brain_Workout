@@ -53,7 +53,11 @@
             <span id="question-count"></span>
           </div>
           <p class="memory-note" id="memory-note" hidden></p>
-          <div id="question" class="question-slot" aria-live="polite" aria-atomic="true"></div>
+          <div id="question-lane" class="question-lane">
+            <div id="previous-question" class="lane-adjacent" aria-label="前の問題" hidden></div>
+            <div id="question" class="question-slot" aria-live="polite" aria-atomic="true"></div>
+            <div id="upcoming-question" class="lane-adjacent" aria-label="次の問題" hidden></div>
+          </div>
           <div class="training-actions" id="memory-warmup" hidden>
             <button type="button" class="button primary" id="memory-next">覚えた</button>
           </div>
@@ -85,6 +89,7 @@
         <div id="collection-box" hidden>
           <h2>書く数字</h2>
           <div id="prompt" class="number" aria-live="polite">—</div>
+          <p id="priority-note" class="status" role="status"></p>
           <button type="button" id="skip" class="button secondary">別の数字にする</button>
           <p id="collection-status" class="status" role="status"></p>
           <div class="data">
@@ -146,6 +151,16 @@
         </div>
         <p class="menu-swipe-hint">左右のボタンでページを切り替えられます。スマートフォンでは横にスワイプできます。</p>
       </div>
+      <section id="training-intro" class="training-intro" hidden aria-label="練習の準備">
+        <p class="intro-kicker">これからの練習</p>
+        <h2 id="intro-name"></h2>
+        <p class="intro-current"><span id="intro-prefix">現在のステップは</span><br><strong id="intro-step"></strong> です。</p>
+        <p id="intro-description" class="intro-description"></p>
+        <div class="intro-actions">
+          <button type="button" id="intro-back" class="button secondary">種目に戻る</button>
+          <button type="button" id="intro-start" class="button primary">開始する</button>
+        </div>
+      </section>
       <div id="training-game" class="card training-game" hidden>
         <div class="training-toolbar">
           <span id="training-count"></span>
@@ -169,18 +184,20 @@
       </div>
     </section>
     <section class="card session-card" id="session-panel" hidden aria-label="今回の練習結果">
-      <dl class="record-stats session-stats">
-        <div><dt>成績</dt><dd id="session-score"></dd></div>
-        <div><dt>所要時間</dt><dd id="session-elapsed"></dd></div>
-      </dl>
+      <p class="result-kicker">今回の正解率</p>
+      <div class="result-accuracy" role="group" aria-label="今回の正解率">
+        <div id="result-accuracy-gauge" class="result-accuracy-gauge">
+          <strong id="result-accuracy-value">0%</strong>
+        </div>
+        <p id="result-accuracy-count"></p>
+      </div>
+      <div id="result-step" class="result-step" role="status" aria-live="polite">
+        <span id="result-step-icon" aria-hidden="true"></span>
+        <strong id="result-step-title"></strong>
+        <p id="result-step-detail"></p>
+      </div>
       <p id="session-detail" class="training-rule"></p>
       <div class="coach" id="session-coach"></div>
-      <div class="session-comparison">
-        <h2>過去の記録と比較</h2>
-        <p id="session-comparison"></p>
-        <p class="training-rule" id="session-chart-unit"></p>
-        <ol class="record-chart" id="session-chart"></ol>
-      </div>
       <div class="training-actions session-actions">
         <button type="button" class="button secondary" id="session-records">練習記録</button>
         <button type="button" class="button secondary" id="session-retry">もう一度練習する</button>

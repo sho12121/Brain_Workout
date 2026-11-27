@@ -1,6 +1,8 @@
 import { playCorrectSound, prepareCorrectSound, stopCorrectSound } from "./practice-audio.js";
+import { nextSessionPace, nextSessionStep, paceDelayFromStart } from "./adaptive-pace.js";
+import { pendingRecognitionTargets, recordRecognitionMiss, resolveRecognitionMiss } from "./recognition-priority.js";
 import { createTapTraining } from "./tap-training.js";
-import { nextLevel, renderRecords, renderRunResult, saveRun, stampedToday, stampToday, trainingNames } from "./training-records.js";
+import { renderRecords, renderRunResult, saveRun, stampedToday, stampToday, startingSettings, trainingNames } from "./training-records.js";
 import { createTeacherDialogue } from "./teacher-dialogue.js";
 
 const byId = (id) => document.getElementById(id);
@@ -18,6 +20,9 @@ const download = byId("download");
 const practiceBox = byId("practice-box");
 const practiceStatus = byId("practice-feedback");
 const questionSlot = byId("question");
+const questionLane = byId("question-lane");
+const previousQuestion = byId("previous-question");
+const upcomingQuestion = byId("upcoming-question");
 const soundToggle = byId("sound-toggle");
 const trainingPanel = byId("training-panel");
 const recordsPanel = byId("records-panel");
@@ -60,16 +65,25 @@ let database;
 let sampleCount = 0;
 let prompt;
 let deck = [];
+let priorityPrompt = false;
+const deferredPriority = new Set();
 let questions = [];
 let questionIndex = 0;
 let practiceId = "sprint20";
 let correctAnswers = 0;
-let practiceLevel;
+let practiceStep = 1;
+let practiceStartStep = 1;
+let practicePace = "ふつう";
+let recallCards = [];
+let practiceOutcomes = [];
+let firstAttemptCorrect;
+let misreadRecorded = false;
 let warmup = [];
 let warmupIndex = 0;
 let startedAt = null;
 let elapsedPractice = 0;
 let lastTraining;
+let selectedTraining;
 let recognitionTimer;
 let advanceTimer;
 let padRevision = 0;
@@ -212,6 +226,7 @@ function position(event) {
 
 pad.addEventListener("pointerdown", (event) => {
   if (busy || pauseDialog.open || advanceTimer !== undefined || pointer !== null || event.button !== 0) return;
+  event.preventDefault();
   if (mode === "practice") {
     startPracticeClock();
     if (soundEnabled) prepareCorrectSound();
@@ -229,6 +244,18 @@ pad.addEventListener("pointerdown", (event) => {
   hasInk = true;
   byId("pad-hint").hidden = true;
   updateButtons();
+});
+pad.addEventListener("contextmenu", (event) => event.preventDefault());
+for (const name of ["touchstart", "touchmove"]) {
+  pad.addEventListener(name, (event) => event.preventDefault(), { passive: false });
+}
+for (const name of ["selectstart", "contextmenu", "dragstart"]) {
+  document.addEventListener(name, (event) => {
+    if (isPlaying()) event.preventDefault();
+  });
+}
+document.addEventListener("selectionchange", () => {
+  if (isPlaying()) window.getSelection()?.removeAllRanges();
 });
 
 pad.addEventListener("pointermove", (event) => {
@@ -290,12 +317,28 @@ function shuffle(values) {
 }
 
 function nextPrompt() {
+  const pending = Object.entries(pendingRecognitionTargets())
+    .filter(([label]) => !deferredPriority.has(Number(label)))
+    .sort((left, right) => right[1] - left[1] || Number(left[0]) - Number(right[0]));
+  const preferred = pending.find(([label]) => Number(label) !== prompt) || pending[0];
+  if (preferred) {
+    prompt = Number(preferred[0]);
+    priorityPrompt = true;
+    byId("prompt").textContent = String(prompt);
+    byId("priority-note").dataset.priority = "true";
+    byId("priority-note").textContent = `読み取りが苦手だった数字を優先中 · あと${preferred[1]}枚`;
+    return;
+  }
+  priorityPrompt = false;
+  byId("priority-note").dataset.priority = "false";
+  byId("priority-note").textContent = "通常の出題";
+  if (deck.length === 1 && deck[0] === prompt) deck = [];
   if (deck.length === 0) {
     const singles = Array.from({ length: 10 }, (_, index) => index);
     const doubles = shuffle(Array.from({ length: 90 }, (_, index) => index + 10));
     deck = shuffle([...singles, ...doubles.slice(0, 10)]);
-    if (deck.at(-1) === prompt) [deck[0], deck[19]] = [deck[19], deck[0]];
   }
+  if (deck.at(-1) === prompt) [deck[0], deck[deck.length - 1]] = [deck.at(-1), deck[0]];
   prompt = deck.pop();
   byId("prompt").textContent = String(prompt);
 }
@@ -321,20 +364,58 @@ function makeSums() {
   });
 }
 
+function equationElement(question, answer = "?") {
+  const line = document.createElement("span");
+  line.className = "equation-line";
+  line.append(document.createTextNode(`${question.left} ${question.operator} ${question.right} ＝ `));
+  const answerCell = document.createElement("span");
+  answerCell.className = "equation-answer";
+  answerCell.textContent = String(answer);
+  line.append(answerCell);
+  return line;
+}
+
 function renderQuestion(animate = false) {
   const remembering = warmupIndex < warmup.length;
   const question = remembering ? warmup[warmupIndex] : questions[questionIndex];
   const recall = practiceId === "recall";
+  if (recall && !remembering && question) {
+    question.answer = recallCards[warmup.length + questionIndex - practiceStep].answer;
+  }
   questionSlot.dataset.variant = practiceId;
   byId("progress").max = questions.length;
   byId("progress").value = questionIndex;
   byId("question-count").textContent = remembering ? `記憶 ${warmupIndex + 1} / ${warmup.length}`
     : `${Math.min(questionIndex + 1, questions.length)} / ${questions.length} 問`;
   byId("memory-note").hidden = !recall || !question;
-  byId("memory-note").textContent = remembering ? "この式を解いて、答えを覚えてください。"
-    : `今の式の答えを覚えながら、${practiceLevel}問前の答えを書いてください。`;
+  byId("memory-note").textContent = remembering ? "答えを覚えてください。"
+    : `${practiceStep}問前の答えを書いてください。`;
   byId("memory-warmup").hidden = !remembering;
   passAnswer.hidden = !recall || remembering || !question;
+
+  const conveyor = practiceId === "sprint20" || practiceId === "sprint100";
+  questionLane.classList.toggle("conveyor", conveyor);
+  if (conveyor) {
+    const previous = questions[questionIndex - 1];
+    const upcoming = questions[questionIndex + 1];
+    previousQuestion.hidden = !previous;
+    upcomingQuestion.hidden = !upcoming || !question;
+    previousQuestion.replaceChildren(...(previous ? [equationElement(previous, previous.answer)] : []));
+    upcomingQuestion.replaceChildren(...(upcoming && question ? [equationElement(upcoming)] : []));
+    questionSlot.replaceChildren(question ? equationElement(question) : document.createTextNode(`${questions.length}問クリア！`));
+    questionSlot.classList.toggle("question-finished", !question);
+    questionLane.classList.remove("conveyor-rise");
+    if (animate && questionIndex > 0 && question) {
+      void questionLane.offsetWidth;
+      questionLane.classList.add("conveyor-rise");
+    }
+    practiceBox.classList.toggle("practice-complete", !question);
+    byId("answer-area").hidden = !question;
+    return;
+  }
+  previousQuestion.hidden = upcomingQuestion.hidden = true;
+  questionLane.classList.remove("conveyor-rise");
+  questionSlot.classList.remove("question-finished");
 
   const outgoing = animate && questionSlot.lastElementChild;
   questionSlot.replaceChildren();
@@ -358,17 +439,24 @@ function renderQuestion(animate = false) {
 function beginPractice(id = practiceId, { speak = true } = {}) {
   clearPad();
   practiceId = id;
+  document.body.dataset.practice = id;
   correctAnswers = 0;
+  practiceOutcomes = [];
+  firstAttemptCorrect = undefined;
+  misreadRecorded = false;
+  const settings = startingSettings(id);
+  practiceStep = practiceStartStep = settings.step;
+  practicePace = settings.pace;
+  recallCards = [];
   questionIndex = 0;
   warmup = [];
   warmupIndex = 0;
   startedAt = null;
   elapsedPractice = 0;
-  practiceLevel = id === "recall" ? nextLevel(id) : undefined;
   if (id === "recall") {
-    const cards = makeQuestions(20).slice(0, 12 + practiceLevel);
-    warmup = cards.slice(0, practiceLevel);
-    questions = cards.slice(practiceLevel).map((card, index) => ({ ...card, answer: cards[index].answer }));
+    recallCards = makeQuestions(20).slice(0, 12 + practiceStep);
+    warmup = recallCards.slice(0, practiceStep);
+    questions = recallCards.slice(practiceStep).map((card) => ({ ...card }));
   } else {
     questions = id === "sum" ? makeSums() : makeQuestions(id === "sprint100" ? 100 : 20);
   }
@@ -383,7 +471,7 @@ function updatePracticeHeading() {
   const instructions = {
     sprint20: "1桁どうしの計算20問。答えを書くと自動で読み取ります。",
     sprint100: "1桁どうしの計算100問。答えを書くと自動で読み取ります。",
-    recall: `レベル ${practiceLevel}　計算をしながら、少し前の答えを思い出します。`,
+    recall: `計算をしながら、少し前の答えを思い出します。現在は${practiceStep}問前です。`,
     sum: "表示された数字をすべて足して、合計を書いてください。",
   };
   byId("helper").textContent = instructions[practiceId];
@@ -400,19 +488,26 @@ function pausePracticeClock() {
 }
 
 function advancePractice(correct) {
+  if (firstAttemptCorrect === undefined) {
+    firstAttemptCorrect = correct;
+    practiceOutcomes.push(correct);
+  }
+  if (firstAttemptCorrect) correctAnswers++;
+  firstAttemptCorrect = undefined;
+  misreadRecorded = false;
   clearPad();
   questionIndex++;
-  if (correct) correctAnswers++;
   if (questionIndex === questions.length) {
     pausePracticeClock();
     const total = questions.length;
-    const level = practiceLevel;
-    const accuracy = correctAnswers / total;
-    const followingLevel = level && Math.max(1, Math.min(4, level + (accuracy >= 0.84 ? 1 : accuracy <= 0.5 ? -1 : 0)));
     finishTraining({ id: practiceId, elapsed: Math.round(elapsedPractice), correct: correctAnswers,
-      total, level, nextLevel: followingLevel });
+      total, startStep: practiceId === "recall" ? practiceStartStep : undefined,
+      endStep: practiceId === "recall" ? nextSessionStep(correctAnswers / total, practiceStep) : undefined,
+      maxStep: practiceId === "recall" ? practiceStep : undefined,
+      startPace: practicePace, endPace: nextSessionPace(correctAnswers / total, practicePace) });
     return;
-  } else if (questionIndex === Math.floor(questions.length / 2)) {
+  }
+  if (questionIndex === Math.floor(questions.length / 2)) {
     practiceTeacher.say(`${questionIndex}問まで進みました。残りも一問ずついきましょう。`);
   }
   renderQuestion(true);
@@ -440,8 +535,9 @@ async function readPracticeAnswer(stoppedAt) {
     const prediction = await recognize(pixels);
     if (revision !== padRevision) return;
     const correct = prediction.value === String(question.answer);
-    const pause = correct ? correctAnswerPause : retryAnswerPause;
-    recognitionTimer = setTimeout(() => showPracticePrediction(prediction.value, correct),
+    const pause = correct ? paceDelayFromStart(practiceOutcomes, correctAnswerPause, practicePace)
+      : paceDelayFromStart(practiceOutcomes, retryAnswerPause, practicePace);
+    recognitionTimer = setTimeout(() => showPracticePrediction(prediction.value, correct, prediction.confident),
       Math.max(0, stoppedAt + pause - performance.now()));
   } catch (error) {
     if (revision !== padRevision) return;
@@ -450,16 +546,33 @@ async function readPracticeAnswer(stoppedAt) {
   }
 }
 
-function showPracticePrediction(value, correct) {
+function showPracticePrediction(value, correct, confident) {
+  if (firstAttemptCorrect === undefined && (correct || confident)) {
+    firstAttemptCorrect = correct;
+    practiceOutcomes.push(correct);
+  }
   result.textContent = value;
   recognitionStatus.textContent = "数字を読み取りました。";
   if (!correct) {
-    showPracticeFeedback(`${value} と読み取りました。必要なら「消す」で書き直してください。`, "retry");
+    if (!misreadRecorded) {
+      recordRecognitionMiss(questions[questionIndex].answer);
+      misreadRecorded = true;
+    }
+    showPracticeFeedback(confident
+      ? `${value} と読み取りました。「消す」で書き直してください。`
+      : "判定が曖昧です。「消す」で書き直してください。", "retry");
     return;
   }
   showPracticeFeedback(`正解！ ${value}`, "correct");
+  if (practiceId === "sprint20" || practiceId === "sprint100") {
+    const answerCell = questionSlot.querySelector(".equation-answer");
+    if (answerCell) {
+      answerCell.textContent = value;
+      answerCell.classList.add("answered");
+    }
+  }
   if (soundEnabled) playCorrectSound();
-  advanceTimer = setTimeout(() => advancePractice(true), nextQuestionPause);
+  advanceTimer = setTimeout(() => advancePractice(true), paceDelayFromStart(practiceOutcomes, nextQuestionPause, practicePace));
 }
 
 function renderCheckin({ justStamped = false, saved = true } = {}) {
@@ -488,11 +601,36 @@ function finishTraining(run) {
 
 function startTraining(id) {
   if (!trainingNames[id] || isPlaying()) return;
+  if (mode !== "training") switchMode("training");
+  if (mode !== "training") return;
+  selectedTraining = id;
+  const { step, pace } = startingSettings(id);
+  byId("intro-name").textContent = trainingNames[id];
+  byId("intro-prefix").textContent = ["recall", "shapes", "sequence"].includes(id)
+    ? "現在のステップは" : "現在のテンポは";
+  byId("intro-step").textContent = id === "sequence" ? `位置${step + 2}個（${pace}）`
+    : ["recall", "shapes"].includes(id) ? `${step}バック（${pace}）` : pace;
+  const descriptions = {
+    sprint20: "20問の計算に、手書きで答えます。", sprint100: "100問の計算に、手書きで答えます。",
+    recall: "少し前の計算結果を思い出して書きます。", sum: "数字をまとめて足し、答えを書きます。",
+    multiples: "倍数かどうかを選びます。", shapes: "少し前の図形と比べます。",
+    sequence: "光った位置の順番を覚えます。", focus: "制限時間内に判断を続けます。",
+  };
+  byId("intro-description").textContent = descriptions[id];
+  byId("training-menu").hidden = true;
+  byId("training-intro").hidden = false;
+  byId("intro-start").focus({ preventScroll: true });
+}
+
+function beginSelectedTraining() {
+  const id = selectedTraining;
+  if (!id || mode !== "training") return;
+  byId("training-intro").hidden = true;
   if (writingModes.has(id)) {
     switchMode("practice", { writeId: id });
   } else {
     switchMode("tap", { tapId: id });
-    if (mode === "tap") tapTraining.start(id);
+    if (mode === "tap") tapTraining.start(id, startingSettings(id));
   }
   byId("title").focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -543,6 +681,8 @@ function switchMode(newMode, { writeId, tapId, leaveGame = false } = {}) {
   trainingPanel.hidden = mode !== "training" && mode !== "tap";
   recordsPanel.hidden = mode !== "records";
   if (mode === "training") {
+    byId("training-intro").hidden = true;
+    byId("training-menu").hidden = false;
     byId("menu-date").textContent = new Intl.DateTimeFormat("ja-JP", {
       month: "long", day: "numeric", weekday: "long",
     }).format(new Date());
@@ -572,7 +712,10 @@ function switchMode(newMode, { writeId, tapId, leaveGame = false } = {}) {
     byId("helper").textContent = helpers[mode];
   }
   submitButton.textContent = collecting ? "保存して次へ" : "認識する";
-  if (collecting && prompt === undefined) nextPrompt();
+  if (collecting) {
+    deferredPriority.clear();
+    nextPrompt();
+  }
   clearPad();
   const padHeight = practicing ? 278 : 360;
   if (pad.height !== padHeight) {
@@ -613,7 +756,9 @@ function resumeGame() {
   pauseDialog.close();
   if (mode === "practice" && pausedPractice) {
     if (pausedPractice.clockRunning) startPracticeClock();
-    if (pausedPractice.accepted) advanceTimer = setTimeout(() => advancePractice(true), nextQuestionPause);
+    if (pausedPractice.accepted) {
+      advanceTimer = setTimeout(() => advancePractice(true), paceDelayFromStart(practiceOutcomes, nextQuestionPause, practicePace));
+    }
     else schedulePracticeRecognition();
     pausedPractice = undefined;
   } else if (mode === "tap") {
@@ -655,6 +800,12 @@ byId("checkin-continue").addEventListener("click", () => {
   byId("title").focus();
 });
 byId("session-retry").addEventListener("click", () => startTraining(lastTraining));
+byId("intro-start").addEventListener("click", beginSelectedTraining);
+byId("intro-back").addEventListener("click", () => {
+  selectedTraining = undefined;
+  byId("training-intro").hidden = true;
+  byId("training-menu").hidden = false;
+});
 byId("session-training").addEventListener("click", () => switchMode("training"));
 byId("session-records").addEventListener("click", () => switchMode("records"));
 warmupButton.addEventListener("click", () => {
@@ -669,6 +820,7 @@ passAnswer.addEventListener("click", () => {
   advancePractice(false);
 });
 skip.addEventListener("click", () => {
+  if (mode === "collection" && priorityPrompt) deferredPriority.add(prompt);
   clearPad();
   if (database) collectionStatus.textContent = "";
   nextPrompt();
@@ -776,6 +928,8 @@ submitButton.addEventListener("click", async () => {
       await sampleRequest("readwrite", (store) => store.add({
         label, pixels: btoa(String.fromCharCode(...pixels)),
       }));
+      resolveRecognitionMiss(label);
+      deferredPriority.delete(label);
       sampleCount = await sampleRequest("readonly", (store) => store.count());
       clearPad();
       nextPrompt();

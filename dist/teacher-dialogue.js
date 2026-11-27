@@ -13,6 +13,7 @@ export function createTeacherDialogue(panel, isVoiceEnabled) {
   panel.append(document.getElementById("teacher-template").content.cloneNode(true));
   panel.dataset.mouth = "closed";
   const dialogue = panel.querySelector("[data-dialogue-text]");
+  const lineContainer = dialogue.parentElement;
   const announcement = panel.querySelector("[data-dialogue-announcement]");
   const replay = panel.querySelector("[data-dialogue-replay]");
   let message = "";
@@ -86,6 +87,7 @@ export function createTeacherDialogue(panel, isVoiceEnabled) {
       if (line !== current) return;
       const character = characters[current.index++];
       dialogue.append(character);
+      lineContainer.scrollTop = lineContainer.scrollHeight;
       const pause = /[。！？]/.test(character) ? 250 : /[、，]/.test(character) ? 155 : characterPause;
       if (pause > characterPause) {
         panel.dataset.mouth = "closed";

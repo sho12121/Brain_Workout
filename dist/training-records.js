@@ -18,6 +18,14 @@ function history() {
   }
 }
 
+export function startingSettings(id) {
+  const last = history().findLast((run) => run.id === id);
+  const step = last?.endStep ?? last?.nextStep ?? last?.nextLevel ?? 1;
+  const pace = last?.endPace ?? (last ? (last.correct / Math.max(1, last.total) >= .8 ? "速"
+    : last.correct / Math.max(1, last.total) <= .4 ? "ゆっくり" : "ふつう") : "ふつう");
+  return { step: Math.max(1, Math.min(8, Number.isInteger(step) ? step : 1)), pace };
+}
+
 function dayKey(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"),
     String(date.getDate()).padStart(2, "0")].join("-");
@@ -48,11 +56,6 @@ export function stampToday() {
   } catch {
     return false;
   }
-}
-
-export function nextLevel(id) {
-  const level = history().findLast((run) => run.id === id)?.nextLevel;
-  return Number.isInteger(level) && level >= 1 && level <= 4 ? level : 1;
 }
 
 export function formatTime(milliseconds) {
@@ -98,7 +101,6 @@ function renderBars(bars, entries, metric, current, baseline) {
     meter.setAttribute("aria-hidden", "true");
     const date = document.createElement("span");
     date.textContent = run === current ? "今回" : run === baseline ? "比較対象" : run.day.slice(5).replace("-", "/");
-    if (run.level) date.textContent += ` Lv.${run.level}`;
     const score = document.createElement("strong");
     score.textContent = metric.format(value);
     item.append(date, meter, score);
@@ -112,48 +114,38 @@ function renderTrend(panel, runs, id) {
   renderBars(panel.querySelector("#record-chart"), runs.filter((run) => run.id === id).slice(-10), metric);
 }
 
-export function renderRunResult(panel, { current, previous, saved }) {
+export function renderRunResult(panel, { current, saved }) {
   const find = (id) => panel.querySelector("#" + id);
-  const metric = metricFor(current.id);
-  const comparable = previous.filter((run) => run.level === current.level);
-  const baseline = comparable.at(-1);
-  const currentValue = metric.value(current);
-  const difference = baseline ? currentValue - metric.value(baseline) : 0;
-  const improved = metric.lowerIsBetter ? difference < 0 : difference > 0;
-  const entries = previous.slice(-5);
-  if (baseline && !entries.includes(baseline)) entries.unshift(baseline);
-  entries.push(current);
-  renderBars(find("session-chart"), entries, metric, current, baseline);
-  find("session-chart-unit").textContent = `${metric.label}${metric.lowerIsBetter ? "（短いほど速い）" : ""}`;
-  find("session-score").textContent = current.id === "focus" ? `${current.correct}問連続正解`
-    : `${current.correct} / ${current.total} 正解`;
-  find("session-elapsed").textContent = formatTime(current.elapsed);
-  find("session-detail").textContent = [
-    current.reason || "",
-    current.level ? `今回 Lv.${current.level} · 次回 Lv.${current.nextLevel}` : "",
-    saved ? "" : "このブラウザでは今回の記録を保存できませんでした。",
-  ].filter(Boolean).join(" · ");
-
-  let note;
-  let encouragement;
-  if (!baseline) {
-    note = previous.length ? "このレベルでの最初の記録です。" : "この種目の最初の記録です。";
-    encouragement = "ここからがスタートです。次も、自分のペースでいきましょう。";
-  } else if (difference === 0) {
-    note = `比較対象と同じ${metric.format(currentValue)}でした。`;
-    encouragement = "前の記録を保てましたね。今日も練習を続けられたことが大切です。";
-  } else {
-    const delta = metric.lowerIsBetter ? metric.format(Math.abs(difference))
-      : current.id === "focus" ? `${Math.abs(difference)}問` : `${Math.abs(difference)}ポイント`;
-    note = `比較対象より${delta}${metric.lowerIsBetter ? (improved ? "短縮" : "増加") : (improved ? "アップ" : "ダウン")}。`;
-    const best = improved && comparable.every((run) => metric.lowerIsBetter
-      ? currentValue < metric.value(run) : currentValue > metric.value(run));
-    encouragement = improved ? `${note} ${best ? "自己ベストです！" : "練習の成果が出ましたね。"} よくできました！`
-      : "結果には波があります。今日もしっかり取り組めましたね。次も一問ずついきましょう。";
-  }
-  find("session-comparison").textContent = note;
-  const score = current.id === "focus" ? `${current.correct}問連続正解` : `${current.total}問中${current.correct}問正解`;
-  return `お疲れさまでした。今回の記録は、${score}、${formatTime(current.elapsed)}です。${encouragement}`;
+  const accuracy = Math.round(current.correct / Math.max(1, current.total) * 100);
+  find("result-accuracy-value").textContent = `${accuracy}%`;
+  find("result-accuracy-gauge").style.setProperty("--accuracy", `${accuracy}%`);
+  find("result-accuracy-count").textContent = `${current.total}問中 ${current.correct}問正解`;
+  const memory = Number.isInteger(current.startStep) && Number.isInteger(current.endStep);
+  const paceOrder = { "ゆっくり": 0, "ふつう": 1, "速": 2, "かなり速": 3, "最速": 4 };
+  const before = memory ? current.startStep : paceOrder[current.startPace] ?? 1;
+  const after = memory ? current.endStep : paceOrder[current.endPace] ?? 1;
+  const direction = after > before ? "up" : after < before ? "down" : "hold";
+  const title = memory ? { up: "ステップアップ！", hold: "ステップ据え置き", down: "ステップダウン" }
+    : { up: "テンポアップ！", hold: "テンポ据え置き", down: "テンポダウン" };
+  const stepLabel = (step) => current.id === "sequence" ? `位置${step + 2}個` : `${step}バック`;
+  const next = memory ? `${stepLabel(current.endStep)}（${current.endPace}）` : `${current.endPace}のテンポ`;
+  const step = find("result-step");
+  step.dataset.direction = direction;
+  step.classList.remove("is-revealed");
+  void step.offsetWidth;
+  step.classList.add("is-revealed");
+  find("result-step-icon").textContent = direction === "up" ? "↑" : direction === "down" ? "↓" : "＝";
+  const ceiling = memory ? current.startStep === 8 && accuracy >= 90
+    : current.startPace === "最速" && accuracy >= 90;
+  const resultTitle = ceiling ? (memory ? "最高ステップを維持" : "最速テンポを維持") : title[direction];
+  find("result-step-title").textContent = resultTitle;
+  find("result-step-detail").textContent = memory
+    ? `${stepLabel(current.startStep)} → ${stepLabel(current.endStep)} · 次回は${next}`
+    : `次回は${next}`;
+  find("session-detail").textContent = saved ? "" : "今回の記録は保存できませんでした。";
+  const encouragement = direction === "up" ? "よくできました！"
+    : direction === "down" ? "次は落ち着いていきましょう。" : "今日もよく頑張りました。";
+  return `お疲れさまでした。正解率${accuracy}パーセント。${resultTitle} ${encouragement}`;
 }
 
 export function renderRecords(panel) {
@@ -203,7 +195,7 @@ export function renderRecords(panel) {
     ["練習3日達成", practiceDays.size >= 3],
     ["4種目に挑戦", new Set(runs.map((run) => run.id)).size >= 4],
     ["計算100問完走", runs.some((run) => run.id === "sprint100")],
-    ["記憶レベル3", runs.some((run) => (run.nextLevel || 1) >= 3)],
+    ["記憶ステップ3", runs.some((run) => (run.maxStep || run.nextLevel || 1) >= 3)],
   ];
   const awards = panel.querySelector("#record-awards");
   awards.replaceChildren(...achievements.map(([name, earned]) => {
@@ -233,14 +225,13 @@ export function renderRecords(panel) {
     if (!entries.length) continue;
     const best = entries.reduce((leader, run) => {
       if (id === "focus") return run.correct > leader.correct ? run : leader;
-      if ((run.level || 1) !== (leader.level || 1)) return (run.level || 1) > (leader.level || 1) ? run : leader;
       const accuracy = run.correct / run.total;
       const leadingAccuracy = leader.correct / leader.total;
       return accuracy > leadingAccuracy || (accuracy === leadingAccuracy && run.elapsed < leader.elapsed)
         ? run : leader;
     });
     const item = document.createElement("li");
-    item.textContent = `${name} · ${best.level ? `Lv.${best.level} · ` : ""}${best.correct}/${best.total}正解 · ${formatTime(best.elapsed)}`;
+    item.textContent = `${name} · ${best.maxStep ? `最高ステップ${best.maxStep} · ` : ""}${best.correct}/${best.total}正解 · ${formatTime(best.elapsed)}`;
     bests.append(item);
   }
   panel.querySelector("#record-bests-box").hidden = !bests.childElementCount;

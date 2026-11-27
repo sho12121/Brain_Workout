@@ -1,8 +1,8 @@
-import { nextLevel, trainingNames } from "./training-records.js";
+import { focusSeconds, nextSessionPace, nextSessionStep, paceDelayFromStart } from "./adaptive-pace.js";
+import { trainingNames } from "./training-records.js";
 
 const symbols = ["●", "▲", "■", "◆", "✦", "⬟"];
 const pick = (values) => values[Math.floor(Math.random() * values.length)];
-const focusLimit = 6000;
 
 export function createTapTraining(panel, sound, teacher, onComplete) {
   const get = (id) => panel.querySelector("#" + id);
@@ -66,11 +66,13 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     game.hidden = true;
   }
 
-  function start(id) {
+  function start(id, settings = { step: 1, pace: "ふつう" }) {
     cancelTiming();
     sound.prepare();
     const adaptive = id === "shapes" || id === "sequence";
-    run = { id, level: adaptive ? nextLevel(id) : undefined, index: 0, correct: 0, started: null, phase: "ready" };
+    run = { id, step: adaptive ? settings.step : undefined, startStep: adaptive ? settings.step : undefined,
+      maxStep: adaptive ? settings.step : undefined, startPace: settings.pace,
+      outcomes: [], index: 0, correct: 0, started: null, phase: "ready" };
     run.total = id === "sequence" ? 5 : 12;
     run.items = [];
     menu.hidden = true;
@@ -82,13 +84,13 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     teacher.say("一問ずつ、落ち着いて進めましょう。");
     stimulus.textContent = trainingNames[id];
     if (id === "sequence") {
-      rule.textContent = `光った場所を順番にタッチしてください。レベル ${run.level}`;
+      rule.textContent = "光った場所を順番にタッチしてください。";
       showReady("はじめる");
     } else if (id === "shapes") {
-      rule.textContent = `${run.level}つ前の図形と同じかを答えます。まず覚えるところから始めましょう。`;
+      rule.textContent = `${run.step}つ前の図形と同じかを答えます。まず覚えるところから始めましょう。`;
       showShape();
     } else if (id === "focus") {
-      rule.textContent = "各問6秒。間違うか時間切れになるまで、2種類の判定を交互に続けます。";
+      rule.textContent = `各問${focusSeconds([], run.startPace)}秒。間違うか時間切れになるまで、2種類の判定を交互に続けます。`;
       showReady("はじめる");
     } else {
       showMultiple();
@@ -124,19 +126,19 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
   }
 
   function showShape() {
-    const earlier = run.items.at(-run.level);
+    const earlier = run.items.at(-run.step);
     const symbol = earlier && Math.random() < 0.45 ? earlier : pick(symbols.filter((entry) => entry !== earlier));
     run.items.push(symbol);
     stimulus.textContent = symbol;
     status.textContent = "";
     if (!earlier) {
-      count.textContent = `記憶 ${run.items.length} / ${run.level}`;
+      count.textContent = `記憶 ${run.items.length} / ${run.step}`;
       run.phase = "remember";
       showReady("覚えた");
       return;
     }
     displayRound();
-    rule.textContent = `${run.level}つ前と同じ図形ですか？`;
+    rule.textContent = `ステップ ${run.step} · ${run.step}つ前と同じ図形ですか？`;
     run.answer = symbol === earlier;
     showChoices("違う", "同じ");
   }
@@ -155,7 +157,10 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     stimulus.textContent = number;
     focusMeter.hidden = false;
     showChoices("いいえ", "はい");
-    run.deadline = performance.now() + focusLimit;
+    const seconds = focusSeconds(run.outcomes, run.startPace);
+    focusMeter.max = seconds;
+    focusMeter.value = seconds;
+    run.deadline = performance.now() + seconds * 1000;
     frame = requestAnimationFrame(tickFocus);
   }
 
@@ -176,6 +181,7 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     no.disabled = yes.disabled = true;
     cancelAnimationFrame(frame);
     const correct = value === run.answer;
+    run.outcomes.push(correct);
     if (correct) {
       run.correct++;
       sound.play();
@@ -192,7 +198,7 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
       else if (run.index === run.total) finish();
       else if (run.id === "shapes") showShape();
       else showMultiple();
-    }, run.id === "focus" ? 170 : 430);
+    }, paceDelayFromStart(run.outcomes, run.id === "focus" ? 170 : 430, run.startPace));
   }
 
   function showSequence() {
@@ -204,7 +210,7 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     run.phase = "watch";
     run.items = [];
     run.entered = 0;
-    const length = 2 + run.level + Number(run.index >= 3);
+    const length = 2 + run.step;
     for (let i = 0; i < length; i++) {
       const last = run.items.at(-1);
       run.items.push(pick(tiles.map((_, index) => index).filter((index) => index !== last)));
@@ -224,19 +230,21 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
       later(() => {
         tile.classList.remove("lit");
         status.textContent = "";
-        later(() => flash(index + 1), 160);
-      }, 400);
+        later(() => flash(index + 1), paceDelayFromStart(run.outcomes, 160, run.startPace, 90));
+      }, paceDelayFromStart(run.outcomes, 400, run.startPace, 230));
     }
     later(() => flash(0), 400);
   }
 
   function chooseTile(index) {
     if (run?.phase !== "tap" || run.pausedAt !== undefined) return;
+    let correct = false;
     if (run.items[run.entered] === index) {
       run.entered++;
       status.textContent = `${run.entered} / ${run.items.length} 入力済み`;
       if (run.entered < run.items.length) return;
       run.correct++;
+      correct = true;
       sound.play();
       status.textContent = "正解！";
     } else {
@@ -244,11 +252,12 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     }
     run.phase = "feedback";
     run.index++;
+    run.outcomes.push(correct);
     tiles.forEach((tile) => { tile.disabled = true; });
     later(() => {
       if (run.index === run.total) finish();
       else showSequence();
-    }, 620);
+    }, paceDelayFromStart(run.outcomes, 620, run.startPace, 400));
   }
 
   function finish(reason = "") {
@@ -256,10 +265,11 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     run.phase = "done";
     const elapsed = Math.round(performance.now() - run.started);
     const total = run.id === "focus" ? run.correct + 1 : run.total;
-    const accuracy = run.correct / total;
-    const followingLevel = run.level && Math.max(1, Math.min(4, run.level
-      + (accuracy >= 0.84 ? 1 : accuracy <= 0.5 ? -1 : 0)));
-    onComplete({ id: run.id, elapsed, correct: run.correct, total, level: run.level, nextLevel: followingLevel, reason });
+    onComplete({ id: run.id, elapsed, correct: run.correct, total,
+      startStep: run.startStep,
+      endStep: run.startStep ? nextSessionStep(run.correct / total, run.startStep) : undefined,
+      maxStep: run.maxStep,
+      startPace: run.startPace, endPace: nextSessionPace(run.correct / total, run.startPace), reason });
   }
 
   no.addEventListener("click", () => answer(false));
