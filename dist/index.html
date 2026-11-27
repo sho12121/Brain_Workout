@@ -154,8 +154,11 @@
       <section id="training-intro" class="training-intro" hidden aria-label="練習の準備">
         <p class="intro-kicker">これからの練習</p>
         <h2 id="intro-name"></h2>
+        <div class="intro-rule" role="group" aria-label="遊び方">
+          <span class="intro-rule-label">遊び方</span>
+          <p id="intro-description" class="intro-description"></p>
+        </div>
         <p class="intro-current"><span id="intro-prefix">現在のステップは</span><br><strong id="intro-step"></strong> です。</p>
-        <p id="intro-description" class="intro-description"></p>
         <div class="intro-actions">
           <button type="button" id="intro-back" class="button secondary">種目に戻る</button>
           <button type="button" id="intro-start" class="button primary">開始する</button>
@@ -189,7 +192,6 @@
         <div id="result-accuracy-gauge" class="result-accuracy-gauge">
           <strong id="result-accuracy-value">0%</strong>
         </div>
-        <p id="result-accuracy-count"></p>
       </div>
       <div id="result-step" class="result-step" role="status" aria-live="polite">
         <span id="result-step-icon" aria-hidden="true"></span>
@@ -199,9 +201,8 @@
       <p id="session-detail" class="training-rule"></p>
       <div class="coach" id="session-coach"></div>
       <div class="training-actions session-actions">
-        <button type="button" class="button secondary" id="session-records">練習記録</button>
-        <button type="button" class="button secondary" id="session-retry">もう一度練習する</button>
         <button type="button" class="button primary" id="session-training">種目を選ぶ</button>
+        <button type="button" class="button secondary" id="session-retry">もう一度</button>
       </div>
     </section>
     <section id="records-panel" class="records-grid" hidden aria-label="練習記録">

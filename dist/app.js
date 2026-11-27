@@ -611,10 +611,10 @@ function startTraining(id) {
   byId("intro-step").textContent = id === "sequence" ? `位置${step + 2}個（${pace}）`
     : ["recall", "shapes"].includes(id) ? `${step}バック（${pace}）` : pace;
   const descriptions = {
-    sprint20: "20問の計算に、手書きで答えます。", sprint100: "100問の計算に、手書きで答えます。",
-    recall: "少し前の計算結果を思い出して書きます。", sum: "数字をまとめて足し、答えを書きます。",
-    multiples: "倍数かどうかを選びます。", shapes: "少し前の図形と比べます。",
-    sequence: "光った位置の順番を覚えます。", focus: "制限時間内に判断を続けます。",
+    sprint20: "計算の答えを下の枠に書きます。20問続けましょう。", sprint100: "計算の答えを下の枠に書きます。100問続けましょう。",
+    recall: "計算の答えを覚え、少し後で下の枠に書きます。", sum: "表示された数字を足し、答えを下の枠に書きます。",
+    multiples: "出た数字が倍数なら「はい」、違えば「いいえ」を押します。", shapes: "図形を覚え、少し前と同じなら「はい」、違えば「いいえ」を押します。",
+    sequence: "光る場所を順番に覚え、光り終わったら同じ順で押します。", focus: "画面の問いを読み、時間内に「はい」「いいえ」で答えます。",
   };
   byId("intro-description").textContent = descriptions[id];
   byId("training-menu").hidden = true;
@@ -807,7 +807,6 @@ byId("intro-back").addEventListener("click", () => {
   byId("training-menu").hidden = false;
 });
 byId("session-training").addEventListener("click", () => switchMode("training"));
-byId("session-records").addEventListener("click", () => switchMode("records"));
 warmupButton.addEventListener("click", () => {
   if (pauseDialog.open || warmupIndex >= warmup.length) return;
   startPracticeClock();

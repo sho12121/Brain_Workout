@@ -86,6 +86,10 @@ body[data-scene="tap"] #training-panel { -webkit-touch-callout: none; }
 .intro-current { margin: 0; font-size: clamp(1.1rem, 4vw, 1.5rem); line-height: 1.5; }
 .intro-current strong { display: inline-block; color: #146354; font-size: 1.3em; }
 .intro-description { margin: 0; color: #52655f; line-height: 1.6; }
+.intro-rule { padding: 17px 20px; border: 2px solid #247666; background: #eaf5eb; text-align: left; }
+.intro-rule-label { display: block; margin-bottom: 7px; color: #175b4e; font-size: .82rem; font-weight: 800; letter-spacing: .12em; }
+.intro-rule .intro-description { color: #173c36; font-size: clamp(1.12rem, 4.5vw, 1.4rem); font-weight: 700; line-height: 1.55; }
+.intro-current { color: #53655e; }
 .intro-actions { display: flex; gap: 12px; margin-top: 12px; }
 .intro-actions .button { flex: 1; min-height: 60px; }
 
@@ -450,7 +454,6 @@ body[data-scene="tap"] #training-panel { -webkit-touch-callout: none; }
   body[data-scene="session"] .session-card .coach { margin: 4px 0; min-height: 74px; overflow: hidden; }
   body[data-scene="session"] .session-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 4px; }
   body[data-scene="session"] .session-actions .button { min-height: 40px; font-size: .84rem; padding: 6px; }
-  body[data-scene="session"] #session-training { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .result-step.is-revealed span, .result-step.is-revealed strong { animation: none !important; }

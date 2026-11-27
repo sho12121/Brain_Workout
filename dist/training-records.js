@@ -119,7 +119,6 @@ export function renderRunResult(panel, { current, saved }) {
   const accuracy = Math.round(current.correct / Math.max(1, current.total) * 100);
   find("result-accuracy-value").textContent = `${accuracy}%`;
   find("result-accuracy-gauge").style.setProperty("--accuracy", `${accuracy}%`);
-  find("result-accuracy-count").textContent = `${current.total}問中 ${current.correct}問正解`;
   const memory = Number.isInteger(current.startStep) && Number.isInteger(current.endStep);
   const paceOrder = { "ゆっくり": 0, "ふつう": 1, "速": 2, "かなり速": 3, "最速": 4 };
   const before = memory ? current.startStep : paceOrder[current.startPace] ?? 1;
@@ -139,9 +138,7 @@ export function renderRunResult(panel, { current, saved }) {
     : current.startPace === "最速" && accuracy >= 90;
   const resultTitle = ceiling ? (memory ? "最高ステップを維持" : "最速テンポを維持") : title[direction];
   find("result-step-title").textContent = resultTitle;
-  find("result-step-detail").textContent = memory
-    ? `${stepLabel(current.startStep)} → ${stepLabel(current.endStep)} · 次回は${next}`
-    : `次回は${next}`;
+  find("result-step-detail").textContent = `次回：${next}`;
   find("session-detail").textContent = saved ? "" : "今回の記録は保存できませんでした。";
   const encouragement = direction === "up" ? "よくできました！"
     : direction === "down" ? "次は落ち着いていきましょう。" : "今日もよく頑張りました。";
