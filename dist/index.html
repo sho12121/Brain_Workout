@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1424">
   <meta name="description" content="手書きの計算と、数字や図形を使った記憶練習。">
-  <title>ひらめき練習室</title>
+  <title>毎日の脳トレ</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./game.css">
   <link rel="stylesheet" href="./design.css">
-  <link rel="stylesheet" href="./menu-carousel.css">
+  <link rel="stylesheet" href="./menu-carousel.css?v=2">
   <link rel="stylesheet" href="./mobile-play.css">
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <span class="brand-mark" aria-hidden="true">✦</span>
-      <span class="brand">ひらめき練習室</span>
+      <span class="brand">毎日の脳トレ</span>
       <span id="play-indicator" hidden>プレイ中</span>
       <button type="button" class="button secondary sound-toggle" id="sound-toggle"
         aria-label="効果音と先生の声" aria-pressed="true">サウンドオン</button>
@@ -108,7 +108,13 @@
           <div><span>今日の練習</span><strong id="menu-date"></strong></div>
           <span class="menu-stamp">出席済み</span>
         </div>
-        <div class="menu-carousel" aria-label="練習メニュー">
+        <div id="menu-categories" class="menu-categories" aria-label="練習の種類を選ぶ">
+          <button type="button" class="menu-category" data-category="0"><img class="category-illustration" src="./images/category-oni.png" alt="" width="96" height="86"><strong>鬼トレ</strong><span>書いて、考える</span></button>
+          <button type="button" class="menu-category" data-category="1"><img class="category-illustration" src="./images/category-support.png" alt="" width="96" height="86"><strong>補助トレーニング</strong><span>見て、覚えて、選ぶ</span></button>
+          <button type="button" class="menu-category" data-category="2"><img class="category-illustration" src="./images/category-other.png" alt="" width="96" height="86"><strong>その他</strong><span>日記・記録・道具</span></button>
+        </div>
+        <div class="menu-carousel" aria-label="練習メニュー" hidden>
+          <button type="button" id="menu-category-back" class="menu-category-back">‹ 種類を選び直す</button>
           <button type="button" id="menu-prev" class="menu-arrow" aria-label="前のページ">
             <span aria-hidden="true">‹</span><small id="menu-prev-label"></small>
           </button>
@@ -149,7 +155,7 @@
             <span aria-hidden="true">›</span><small id="menu-next-label"></small>
           </button>
         </div>
-        <p class="menu-swipe-hint">左右のボタンでページを切り替えられます。スマートフォンでは横にスワイプできます。</p>
+        <p class="menu-swipe-hint">左右で種目を切り替えます。スマートフォンでは横にスワイプできます。</p>
       </div>
       <section id="training-intro" class="training-intro" hidden aria-label="練習の準備">
         <p class="intro-kicker">これからの練習</p>
@@ -176,6 +182,7 @@
             <button type="button" class="button secondary" id="training-no"></button>
             <button type="button" class="button primary" id="training-yes"></button>
           </div>
+          <p id="sequence-phase" class="sequence-phase" role="status" aria-live="polite" hidden></p>
           <div id="training-tiles" class="training-tiles" hidden>
             <button type="button" data-tile="0" aria-label="左上">●</button><button type="button" data-tile="1" aria-label="中央上">▲</button><button type="button" data-tile="2" aria-label="右上">■</button>
             <button type="button" data-tile="3" aria-label="左下">◆</button><button type="button" data-tile="4" aria-label="中央下">✦</button><button type="button" data-tile="5" aria-label="右下">⬟</button>
@@ -194,10 +201,14 @@
         </div>
       </div>
       <div id="result-step" class="result-step" role="status" aria-live="polite">
-        <span id="result-step-icon" aria-hidden="true"></span>
         <strong id="result-step-title"></strong>
-        <p id="result-step-detail"></p>
+        <div class="result-step-path">
+          <p id="result-step-before"></p>
+          <span id="result-step-icon" aria-hidden="true"></span>
+          <p id="result-step-detail"></p>
+        </div>
       </div>
+      <ol id="result-levels" class="result-levels" aria-label="段階の一覧"></ol>
       <p id="session-detail" class="training-rule"></p>
       <div class="coach" id="session-coach"></div>
       <div class="training-actions session-actions">

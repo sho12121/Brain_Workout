@@ -49,6 +49,11 @@ body {
   background: #f8f6ed;
   box-shadow: 8px 9px 0 #091a20, 0 26px 60px #07121999;
 }
+.game-scene.scene-enter { animation: scene-page-in .32s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes scene-page-in {
+  from { clip-path: inset(0 12% 0 0); opacity: .55; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
 .game-scene::before {
   content: "";
   position: absolute;
@@ -372,6 +377,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, canvas:focus-visibl
   .topbar .sound-toggle { font-size: .8rem; padding-inline: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .game-scene.scene-enter { animation: none; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; }
   .question-in, .question-out, #stamp-today.stamp-impact,
   .practice-feedback[data-tone="correct"],

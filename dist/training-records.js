@@ -133,12 +133,25 @@ export function renderRunResult(panel, { current, saved }) {
   step.classList.remove("is-revealed");
   void step.offsetWidth;
   step.classList.add("is-revealed");
-  find("result-step-icon").textContent = direction === "up" ? "↑" : direction === "down" ? "↓" : "＝";
+  find("result-step-icon").textContent = direction === "up" ? "↑" : direction === "down" ? "↓" : "→";
   const ceiling = memory ? current.startStep === 8 && accuracy >= 90
     : current.startPace === "最速" && accuracy >= 90;
   const resultTitle = ceiling ? (memory ? "最高ステップを維持" : "最速テンポを維持") : title[direction];
   find("result-step-title").textContent = resultTitle;
-  find("result-step-detail").textContent = `次回：${next}`;
+  find("result-step-before").textContent = memory
+    ? `今回 ${stepLabel(current.startStep)}（${current.startPace}）` : `今回 ${current.startPace}`;
+  const nextValue = document.createElement("strong");
+  nextValue.textContent = next;
+  find("result-step-detail").replaceChildren("次回 ", nextValue);
+  const levels = memory
+    ? Array.from({ length: 8 }, (_, index) => ({ label: current.id === "sequence" ? `位置${index + 3}個` : `${index + 1}バック`, value: index + 1 }))
+    : Object.entries(paceOrder).map(([label, value]) => ({ label, value }));
+  find("result-levels").replaceChildren(...levels.map(({ label, value }) => {
+    const item = document.createElement("li");
+    item.textContent = label;
+    if (value === after) { item.className = "current"; item.setAttribute("aria-current", "step"); }
+    return item;
+  }));
   find("session-detail").textContent = saved ? "" : "今回の記録は保存できませんでした。";
   const encouragement = direction === "up" ? "よくできました！"
     : direction === "down" ? "次は落ち着いていきましょう。" : "今日もよく頑張りました。";

@@ -17,6 +17,7 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
   const no = get("training-no");
   const ready = get("training-ready");
   const tileBoard = get("training-tiles");
+  const sequencePhase = get("sequence-phase");
   const tiles = [...tileBoard.querySelectorAll("button")];
   const focusMeter = get("focus-time");
   let run;
@@ -78,7 +79,8 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     menu.hidden = true;
     game.hidden = false;
     status.textContent = "";
-    status.classList.remove("sequence-correct");
+    status.classList.remove("sequence-correct", "sequence-miss");
+    sequencePhase.hidden = true;
     count.textContent = "";
     ready.hidden = choices.hidden = tileBoard.hidden = focusMeter.hidden = true;
     stimulus.hidden = false;
@@ -204,12 +206,17 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
 
   function showSequence() {
     displayRound();
-    status.classList.remove("sequence-correct");
+    status.classList.remove("sequence-correct", "sequence-miss");
+    sequencePhase.hidden = false;
+    sequencePhase.dataset.phase = "watch";
+    sequencePhase.textContent = "見て覚える · まだ押さない";
     ready.hidden = true;
     stimulus.hidden = true;
     tileBoard.hidden = false;
     rule.textContent = "光った位置を覚えてください。";
     run.phase = "watch";
+    tileBoard.inert = true;
+    tileBoard.dataset.phase = "watch";
     run.items = [];
     run.entered = 0;
     const length = 2 + run.step;
@@ -217,11 +224,15 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
       const last = run.items.at(-1);
       run.items.push(pick(tiles.map((_, index) => index).filter((index) => index !== last)));
     }
-    tiles.forEach((tile) => { tile.disabled = true; tile.classList.remove("lit"); });
+    tiles.forEach((tile) => { tile.disabled = true; tile.classList.remove("lit", "pressed"); });
     function flash(index) {
       if (index === run.items.length) {
         rule.textContent = `光った順に ${length}か所を押してください。`;
         run.phase = "tap";
+        sequencePhase.dataset.phase = "tap";
+        sequencePhase.textContent = "あなたの番！ 光った順に押す";
+        tileBoard.dataset.phase = "tap";
+        tileBoard.inert = false;
         if (run.started === null) run.started = performance.now();
         tiles.forEach((tile) => { tile.disabled = false; });
         return;
@@ -240,6 +251,9 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
 
   function chooseTile(index) {
     if (run?.phase !== "tap" || run.pausedAt !== undefined) return;
+    const pressedTile = tiles[index];
+    pressedTile.classList.add("pressed");
+    setTimeout(() => pressedTile.classList.remove("pressed"), 220);
     let correct = false;
     if (run.items[run.entered] === index) {
       run.entered++;
@@ -252,8 +266,11 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
       status.classList.add("sequence-correct");
     } else {
       status.textContent = "順番が違いました。次は新しい並びです。";
+      status.classList.add("sequence-miss");
     }
     run.phase = "feedback";
+    sequencePhase.hidden = true;
+    tileBoard.inert = true;
     run.index++;
     run.outcomes.push(correct);
     tiles.forEach((tile) => { tile.disabled = true; });

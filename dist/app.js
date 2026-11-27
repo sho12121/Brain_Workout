@@ -99,29 +99,53 @@ const tapTraining = createTapTraining(trainingPanel, {
 }, trainingTeacher, finishTraining);
 const writingModes = new Set([...trainingPanel.querySelectorAll("[data-write]")].map((button) => button.dataset.write));
 const menuPages = [...document.querySelectorAll("[data-menu-page]")];
-const menuPageNames = ["鬼トレ", "補助トレーニング", "日記と道具"];
+const menuPageNames = ["鬼トレ", "補助トレーニング", "その他"];
+const menuCards = menuPages.map((page) => [...page.querySelectorAll(".training-card")]);
+let menuCategoryIndex = 0;
 let menuPageIndex = 0;
 
 function showMenuPage(index, direction = 0) {
-  menuPageIndex = (index + menuPages.length) % menuPages.length;
+  const cards = menuCards[menuCategoryIndex];
+  const nextIndex = Math.max(0, Math.min(cards.length - 1, index));
+  if (direction && nextIndex === menuPageIndex) return;
+  menuPageIndex = nextIndex;
   menuPages.forEach((page, pageIndex) => {
-    page.hidden = pageIndex !== menuPageIndex;
+    page.hidden = pageIndex !== menuCategoryIndex;
     page.classList.remove("menu-enter-left", "menu-enter-right");
   });
-  const current = menuPages[menuPageIndex];
+  const current = menuPages[menuCategoryIndex];
+  cards.forEach((card, cardIndex) => { card.hidden = cardIndex !== menuPageIndex; });
   if (direction) {
     void current.offsetWidth;
     current.classList.add(direction > 0 ? "menu-enter-right" : "menu-enter-left");
   }
-  byId("menu-page-number").textContent = `PAGE 0${menuPageIndex + 1} / 0${menuPages.length}`;
-  byId("menu-sheet").setAttribute("aria-label", menuPageNames[menuPageIndex]);
-  const previous = menuPageNames[(menuPageIndex + menuPages.length - 1) % menuPages.length];
-  const next = menuPageNames[(menuPageIndex + 1) % menuPages.length];
+  byId("menu-page-number").textContent = `${String(menuPageIndex + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
+  byId("menu-sheet").setAttribute("aria-label", `${menuPageNames[menuCategoryIndex]}：${cards[menuPageIndex].querySelector("strong").textContent}`);
+  const previous = cards[menuPageIndex - 1]?.querySelector("strong").textContent || "";
+  const next = cards[menuPageIndex + 1]?.querySelector("strong").textContent || "";
+  byId("menu-prev").disabled = !previous;
+  byId("menu-next").disabled = !next;
   byId("menu-prev-label").textContent = previous;
   byId("menu-next-label").textContent = next;
-  byId("menu-prev").setAttribute("aria-label", `前のページ、${previous}`);
-  byId("menu-next").setAttribute("aria-label", `次のページ、${next}`);
+  byId("menu-prev").setAttribute("aria-label", previous ? `前の種目、${previous}` : "前の種目はありません");
+  byId("menu-next").setAttribute("aria-label", next ? `次の種目、${next}` : "次の種目はありません");
 }
+
+function showMenuCategories() {
+  byId("menu-categories").hidden = false;
+  byId("menu-category-back").closest(".menu-carousel").hidden = true;
+  document.querySelector(".menu-swipe-hint").hidden = true;
+}
+
+document.querySelectorAll("[data-category]").forEach((button) => button.addEventListener("click", () => {
+  menuCategoryIndex = Number(button.dataset.category);
+  menuPageIndex = -1;
+  byId("menu-categories").hidden = true;
+  byId("menu-category-back").closest(".menu-carousel").hidden = false;
+  document.querySelector(".menu-swipe-hint").hidden = false;
+  showMenuPage(0, 1);
+}));
+byId("menu-category-back").addEventListener("click", showMenuCategories);
 
 byId("menu-prev").addEventListener("click", () => showMenuPage(menuPageIndex - 1, -1));
 byId("menu-next").addEventListener("click", () => showMenuPage(menuPageIndex + 1, 1));
@@ -139,7 +163,7 @@ byId("menu-sheet").addEventListener("pointerup", (event) => {
   }
 });
 byId("menu-sheet").addEventListener("pointercancel", () => { menuSwipeStart = undefined; });
-showMenuPage(0);
+showMenuCategories();
 
 for (const button of document.querySelectorAll("button")) {
   let start;
@@ -663,6 +687,10 @@ function switchMode(newMode, { writeId, tapId, leaveGame = false } = {}) {
   if (newMode !== "session") stopCorrectSound();
   mode = newMode;
   document.body.dataset.scene = mode;
+  const scene = document.querySelector(".game-scene");
+  scene.classList.remove("scene-enter");
+  void scene.offsetWidth;
+  scene.classList.add("scene-enter");
   const journeyStep = mode === "checkin" ? "checkin" : mode === "session" || mode === "records" ? "session" : "training";
   document.querySelectorAll("[data-journey]").forEach((item) => {
     if (item.dataset.journey === journeyStep) item.setAttribute("aria-current", "step");
@@ -686,7 +714,7 @@ function switchMode(newMode, { writeId, tapId, leaveGame = false } = {}) {
     byId("menu-date").textContent = new Intl.DateTimeFormat("ja-JP", {
       month: "long", day: "numeric", weekday: "long",
     }).format(new Date());
-    showMenuPage(mode === "training" && oldMode === "checkin" ? 0 : menuPageIndex);
+    showMenuCategories();
   }
   if (mode === "records") renderRecords(recordsPanel);
   document.body.classList.toggle("collection", collecting);

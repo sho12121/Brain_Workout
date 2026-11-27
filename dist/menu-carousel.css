@@ -29,6 +29,17 @@ body[data-scene="training"] #helper {
   max-width: 100%;
   color: #edf2ee;
 }
+.menu-categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: clamp(24px, 5vw, 52px); }
+.menu-categories[hidden], .menu-carousel[hidden], .menu-page[hidden], .menu-page .training-card[hidden], .menu-swipe-hint[hidden] { display: none; }
+.menu-category { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 290px; padding: 20px; border: 2px solid #78928b; background: #25343a; color: #f5f4e9; text-align: left; cursor: pointer; }
+.menu-category:hover, .menu-category:focus-visible { border-color: #e6c78f; background: #304940; }
+.menu-category strong { font-size: clamp(1.2rem, 2vw, 1.55rem); }
+.menu-category > span:last-child { color: #bed4cb; font-size: .9rem; }
+.category-illustration { display: block; width: 100%; height: 170px; object-fit: contain; border: 1px solid #77988e; background: #e9ecda; }
+.menu-category:nth-child(1) .category-illustration { background: #f3e8cf; }
+.menu-category:nth-child(2) .category-illustration { background: #dce9e7; }
+.menu-category-back { grid-column: 1 / -1; justify-self: start; padding: 5px 0; border: 0; background: transparent; color: #d9e9dd; font-size: 1rem; cursor: pointer; }
+.menu-category-back:hover { text-decoration: underline; }
 .menu-status {
   display: flex;
   align-items: center;
@@ -90,6 +101,7 @@ body[data-scene="training"] #helper {
 .menu-arrow span { font-size: 3.5rem; font-weight: 300; line-height: .9; }
 .menu-arrow small { max-width: 100%; font-size: .77rem; line-height: 1.35; text-align: center; }
 .menu-arrow:hover { background: #36534f; }
+.menu-arrow:disabled { opacity: .25; cursor: default; }
 .menu-arrow:active { transform: scale(.96); }
 .menu-sheet {
   position: relative;
@@ -121,17 +133,26 @@ body[data-scene="training"] #helper {
 .menu-page .training-grid,
 .menu-page .menu-extras {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   margin: 0;
   padding: 0;
   border-top: 1px solid #6c8984;
 }
 .menu-page .training-card {
-  min-height: 94px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 310px;
+  width: 100%;
+  padding: 20px;
   color: #eff4ee;
-  border-bottom: 1px solid #58736e;
+  border: 1px solid #58736e;
+  text-align: center;
 }
+.menu-page .training-card[hidden] { display: none; }
 .menu-page .training-card:hover {
   color: #fff;
   background: #33534d;
@@ -143,10 +164,35 @@ body[data-scene="training"] #helper {
 .menu-page .training-card[data-tap="sequence"] b,
 .menu-page .training-card[data-tap="multiples"] b,
 .menu-page .training-card[data-tap="focus"] b {
+  display: grid;
+  place-items: center;
+  grid-column: auto;
+  grid-row: auto;
+  width: min(100%, 240px);
+  height: 150px;
+  margin-bottom: 10px;
+  border: 3px solid #c9e4d4;
+  border-radius: 3px;
   color: #163b37;
   background: #b9d9c8;
-  border-color: #c9e4d4;
+  box-shadow: 6px 6px 0 #152c2c;
+  font-size: clamp(3.6rem, 8vw, 5rem);
 }
+.menu-page .training-card b { position: relative; padding-bottom: 26px; }
+.menu-page .training-card b::after { position: absolute; inset: auto 5px 12px; color: #365c56; font: 700 .82rem/1.2 Georgia, serif; letter-spacing: .13em; }
+.menu-page [data-write="sprint20"] b::after { content: "2 ＋ 3 ＝ 5"; }
+.menu-page [data-write="sprint100"] b::after { content: "5 ＋ 4 ＝ 9"; }
+.menu-page [data-write="recall"] b::after { content: "3 ← 2 ← 1"; }
+.menu-page [data-write="sum"] b::after { content: "1 ＋ 2 ＋ 3"; }
+.menu-page [data-tap="multiples"] b::after { content: "6 ÷ 3 ＝ 2"; }
+.menu-page [data-tap="shapes"] b::after { content: "◆ → ◆"; }
+.menu-page [data-tap="sequence"] b::after { content: "● → ▲ → ■"; }
+.menu-page [data-tap="focus"] b::after { content: "6 秒で判断"; }
+.menu-page[data-menu-page="0"] .training-card b { color: #814525; background: repeating-linear-gradient(#f1e4c9 0 31px, #d5c9ae 32px); border-color: #ead8b7; }
+.menu-page[data-menu-page="1"] .training-card b { color: #1e5965; background: #dcece9; border-color: #a5cfca; }
+.menu-page[data-menu-page="2"] .training-card b { color: #365d53; background: #e8ecdb; border-color: #bfd3bc; }
+.menu-page .training-card strong { grid-column: auto; grid-row: auto; font-size: clamp(1.3rem, 3vw, 1.7rem); }
+.menu-page .training-card span { grid-column: auto; grid-row: auto; font-size: 1rem; }
 .menu-page .training-card span { color: #c5d5ce; }
 .menu-swipe-hint {
   margin: 24px 0 0;
@@ -165,6 +211,11 @@ body[data-scene="training"] #helper {
   to { transform: translateX(0); opacity: 1; }
 }
 @media (max-width: 720px) {
+  .menu-categories { grid-template-columns: 1fr; gap: 9px; margin-top: 18px; }
+  .menu-category { display: grid; grid-template-columns: 96px 1fr; grid-template-rows: auto auto; align-items: center; min-height: 104px; gap: 2px 12px; padding: 8px; }
+  .category-illustration { grid-row: 1 / 3; width: 96px; height: 86px; }
+  .menu-category strong { font-size: 1.12rem; }
+  .menu-category > span:last-child { font-size: .78rem; }
   body[data-scene="training"] .game-scene {
     min-height: calc(100svh - 79px);
     margin: 8px 6px 18px;
@@ -189,8 +240,9 @@ body[data-scene="training"] #helper {
   }
   .menu-page .training-grid,
   .menu-page .menu-extras { grid-template-columns: minmax(0, 1fr); }
-  .menu-page .training-card { min-height: 76px; }
-  .menu-page .training-card span { font-size: .83rem; }
+  .menu-page .training-card { min-height: 285px; }
+  .menu-page .training-card b { height: 136px; }
+  .menu-page .training-card span { font-size: .9rem; }
   .menu-page-intro { margin-bottom: 15px; font-size: .9rem; }
   .menu-swipe-hint { margin-top: 20px; font-size: .78rem; }
 }
@@ -199,7 +251,7 @@ body[data-scene="training"] #helper {
   .menu-status img { width: 46px; height: 46px; }
   .menu-sheet { padding-inline: 12px; }
   .menu-page .training-card { gap: 1px 8px; padding-inline: 4px; }
-  .menu-page .training-card strong { font-size: .94rem; }
+  .menu-page .training-card strong { font-size: 1.2rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .menu-enter-right, .menu-enter-left { animation: none; }
