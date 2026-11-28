@@ -2,9 +2,6 @@ const byId = (id) => document.getElementById(id);
 const login = byId("admin-login");
 const status = byId("admin-status");
 const panel = byId("admin-panel");
-const upload = byId("upload-samples");
-const fileInput = byId("sample-file");
-const submit = byId("submit-upload");
 const refresh = byId("refresh-jobs");
 const jobsView = byId("training-jobs");
 const jobs = new Map();
@@ -59,7 +56,6 @@ function render() {
   byId("active-model").textContent = activeVersion === "bundled" ? "使用中のモデルは配布時のモデルです。"
     : `使用中のモデル ${activeVersion}`;
   const entries = [...jobs.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  submit.disabled = busy || entries.some(pending);
   refresh.disabled = busy;
   loginButton.disabled = busy;
   jobsView.replaceChildren();
@@ -137,21 +133,6 @@ login.addEventListener("submit", (event) => {
     input.value = "";
     login.hidden = true;
     panel.hidden = false;
-  });
-});
-upload.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const file = fileInput.files[0];
-  if (!file) return;
-  if (file.size > 4_000_000) {
-    status.textContent = "JSONは4 MB以下にしてください。";
-    return;
-  }
-  act(async () => {
-    const { job } = await api("POST", undefined, file);
-    jobs.set(job.id, job);
-    upload.reset();
-    status.textContent = "学習を開始しました。この画面を閉じてもサーバーで処理を続けます。";
   });
 });
 refresh.addEventListener("click", () => act(loadJobs));

@@ -181,7 +181,7 @@ body[data-scene="training"] #helper {
 .menu-page .training-card b { position: relative; padding-bottom: 26px; }
 .menu-page .training-card b::after { position: absolute; inset: auto 5px 12px; color: #365c56; font: 700 .82rem/1.2 Georgia, serif; letter-spacing: .13em; }
 .menu-page [data-write="sprint20"] b::after { content: "2 ＋ 3 ＝ 5"; }
-.menu-page [data-write="sprint100"] b::after { content: "5 ＋ 4 ＝ 9"; }
+.menu-page [data-write="speed30"] b::after { content: "9 − 4 ＝ 5"; }
 .menu-page [data-write="recall"] b::after { content: "3 ← 2 ← 1"; }
 .menu-page [data-write="sum"] b::after { content: "1 ＋ 2 ＋ 3"; }
 .menu-page [data-tap="multiples"] b::after { content: "6 ÷ 3 ＝ 2"; }

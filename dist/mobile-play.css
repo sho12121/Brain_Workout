@@ -9,6 +9,8 @@ body[data-scene="practice"] #handwriting-workspace,
 body[data-scene="practice"] #answer-area,
 body[data-scene="tap"] #training-panel { -webkit-touch-callout: none; }
 .pad-hint { pointer-events: none; }
+.question-time { display: block; width: 100%; height: 7px; margin: 3px 0; accent-color: #c06a3e; }
+.question-time[hidden] { display: none; }
 #pad { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
 #priority-note[data-priority="true"] {
   padding: 8px 10px;
@@ -472,30 +474,30 @@ body[data-scene="tap"] #training-message.sequence-miss {
 }
 
 @media (max-width: 720px) {
-  body[data-scene="practice"][data-practice^="sprint"] #title {
+  body[data-scene="practice"]:is([data-practice^="sprint"], [data-practice="speed30"]) #title {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  body[data-scene="practice"][data-practice^="sprint"] #handwriting-workspace {
+  body[data-scene="practice"]:is([data-practice^="sprint"], [data-practice="speed30"]) #handwriting-workspace {
     height: calc(53dvh - var(--play-header) - 16px);
     grid-template-rows: 76px minmax(0, 1fr);
     gap: 6px;
   }
-  body[data-scene="practice"][data-practice^="sprint"] .side { grid-row: 1; height: 76px; }
-  body[data-scene="practice"][data-practice^="sprint"] .writing { grid-row: 2; }
-  body[data-scene="practice"][data-practice^="sprint"] .practice-progress { margin-bottom: 3px; }
-  body[data-scene="practice"][data-practice^="sprint"] .question-lane.conveyor {
+  body[data-scene="practice"]:is([data-practice^="sprint"], [data-practice="speed30"]) .side { grid-row: 1; height: 76px; }
+  body[data-scene="practice"]:is([data-practice^="sprint"], [data-practice="speed30"]) .writing { grid-row: 2; }
+  body[data-scene="practice"]:is([data-practice^="sprint"], [data-practice="speed30"]) .practice-progress { margin-bottom: 3px; }
+  body[data-scene="practice"]:is([data-practice^="sprint"], [data-practice="speed30"]) .question-lane.conveyor {
     --lane-rise: clamp(49px, 8dvh, 70px);
-    height: calc(100% - 25px);
+    height: calc(100% - 35px);
     min-height: 0;
     grid-template-rows: minmax(27px, 1fr) minmax(68px, 1.5fr) minmax(27px, 1fr);
     gap: 2px;
   }
-  body[data-scene="practice"][data-practice^="sprint"] .lane-adjacent { font-size: clamp(.95rem, 4.8vw, 1.18rem); }
-  body[data-scene="practice"][data-practice^="sprint"] .question-lane.conveyor .question-slot {
+  body[data-scene="practice"]:is([data-practice^="sprint"], [data-practice="speed30"]) .lane-adjacent { font-size: clamp(.95rem, 4.8vw, 1.18rem); }
+  body[data-scene="practice"]:is([data-practice^="sprint"], [data-practice="speed30"]) .question-lane.conveyor .question-slot {
     min-height: 0;
     height: 100%;
     font-size: clamp(1.5rem, 7.2vw, 2.35rem);

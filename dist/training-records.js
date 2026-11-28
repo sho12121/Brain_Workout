@@ -1,11 +1,12 @@
 export const trainingNames = {
-  sprint20: "計算20問", sprint100: "計算100問", recall: "答えのバトン", sum: "まとめ足し",
+  sprint20: "計算20問", speed30: "スピード足し引き30", sprint100: "計算100問", recall: "答えのバトン", sum: "まとめ足し",
   multiples: "倍数ジャッジ", shapes: "図形リレー", sequence: "ひかりの順番", focus: "集中チャレンジ",
 };
 
 const storageKey = "noutore.training.v1";
 const stampKey = "noutore.stamps.v1";
 let temporaryStamp;
+let recordMonthOffset = 0;
 
 function history() {
   try {
@@ -77,47 +78,62 @@ export function saveRun(run) {
   return { current, previous: previous.filter((entry) => entry.id === run.id), saved };
 }
 
-function metricFor(id) {
-  if (id === "focus") return { label: "連続正解数", value: (run) => run.correct, format: (value) => `${value}問` };
-  if (["sprint20", "sprint100", "sum"].includes(id)) return {
-    label: "所要時間", value: (run) => Math.floor(run.elapsed / 100), format: (value) => formatTime(value * 100),
-    lowerIsBetter: true,
+function renderLineChart(container, entries) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const width = Math.max(360, entries.length * 64 + 80);
+  svg.setAttribute("viewBox", `0 0 ${width} 240`);
+  svg.style.width = `${width}px`;
+  svg.style.maxWidth = "none";
+  svg.setAttribute("aria-hidden", "true");
+  const paceOrder = ["ゆっくり", "ふつう", "速", "かなり速", "最速"];
+  const values = entries.map((run) => Math.max(0, paceOrder.indexOf(run.endPace || run.startPace)));
+  const point = (value, index) => ({ x: 60 + index * (width - 90) / Math.max(1, entries.length - 1),
+    y: 185 - value * 36 });
+  const make = (tag, attributes) => {
+    const element = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
+    svg.append(element);
+    return element;
   };
-  return { label: "正解率", value: (run) => Math.round(100 * run.correct / run.total),
-    format: (value) => `${value}%`, ceiling: 100 };
-}
-
-function renderBars(bars, entries, metric, current, baseline) {
-  const values = entries.map(metric.value);
-  const ceiling = metric.ceiling || Math.max(1, ...values);
-  bars.replaceChildren(...entries.map((run, index) => {
-    const item = document.createElement("li");
-    const value = values[index];
-    if (run === current) item.className = "chart-current";
-    if (run === baseline) item.className = "chart-baseline";
-    const meter = document.createElement("span");
-    meter.className = "chart-meter";
-    meter.style.setProperty("--bar", `${value / ceiling * 100}%`);
-    meter.setAttribute("aria-hidden", "true");
-    const date = document.createElement("span");
-    date.textContent = run === current ? "今回" : run === baseline ? "比較対象" : run.day.slice(5).replace("-", "/");
-    const score = document.createElement("strong");
-    score.textContent = metric.format(value);
-    item.append(date, meter, score);
-    return item;
-  }));
+  for (const [value, caption] of [[0, "遅"], [2, "普"], [4, "速"]]) {
+    const y = point(value, 0).y;
+    make("line", { x1: 60, y1: y, x2: width - 30, y2: y, fill: "none", class: "chart-grid-line" });
+    const label = make("text", { x: 45, y: y + 5, "text-anchor": "end", class: "chart-axis-label chart-speed-label" });
+    label.textContent = caption;
+  }
+  make("line", { x1: 60, y1: 25, x2: 60, y2: 185, fill: "none", class: "chart-axis-line" });
+  make("line", { x1: 60, y1: 185, x2: width - 20, y2: 185, fill: "none", class: "chart-axis-line" });
+  if (entries.length) {
+    const path = make("polyline", { points: values.map((value, index) => {
+      const { x, y } = point(value, index);
+      return `${x},${y}`;
+    }).join(" "), fill: "none", stroke: "#16756a", "stroke-width": 3, class: "chart-trend-line" });
+    path.setAttribute("vector-effect", "non-scaling-stroke");
+    values.forEach((value, index) => {
+      const { x, y } = point(value, index);
+      make("circle", { cx: x, cy: y, r: 4, fill: "#fff", stroke: "#16756a", "stroke-width": 2.5, class: "chart-trend-point" });
+    });
+    entries.forEach((entry, index) => {
+      const label = make("text", { x: point(values[index], index).x, y: 195,
+        "text-anchor": "middle", class: "chart-axis-label chart-date-label" });
+      label.setAttribute("y", "215");
+      label.textContent = entry.day.slice(5).replace("-", "/");
+    });
+  }
+  container.replaceChildren(svg);
+  container.setAttribute("aria-label", `練習の速さの推移。${entries.map((run, index) =>
+    `${run.day} ${paceOrder[values[index]]}`).join("、")}`);
 }
 
 function renderTrend(panel, runs, id) {
-  const metric = metricFor(id);
-  panel.querySelector("#record-chart-unit").textContent = `${metric.label} · 直近10回`;
-  renderBars(panel.querySelector("#record-chart"), runs.filter((run) => run.id === id).slice(-10), metric);
+  renderLineChart(panel.querySelector("#record-chart"), runs.filter((run) => run.id === id).slice(-10));
 }
 
 export function renderRunResult(panel, { current, saved }) {
   const find = (id) => panel.querySelector("#" + id);
   const accuracy = Math.round(current.correct / Math.max(1, current.total) * 100);
-  find("result-accuracy-value").textContent = `${accuracy}%`;
+  find("result-accuracy-value").textContent = current.total ? `${accuracy}%` : "—";
   find("result-accuracy-gauge").style.setProperty("--accuracy", `${accuracy}%`);
   const memory = Number.isInteger(current.startStep) && Number.isInteger(current.endStep);
   const paceOrder = { "ゆっくり": 0, "ふつう": 1, "速": 2, "かなり速": 3, "最速": 4 };
@@ -155,7 +171,8 @@ export function renderRunResult(panel, { current, saved }) {
   find("session-detail").textContent = saved ? "" : "今回の記録は保存できませんでした。";
   const encouragement = direction === "up" ? "よくできました！"
     : direction === "down" ? "次は落ち着いていきましょう。" : "今日もよく頑張りました。";
-  return `お疲れさまでした。正解率${accuracy}パーセント。${resultTitle} ${encouragement}`;
+  return current.total ? `お疲れさまでした。正解率${accuracy}パーセント。${resultTitle} ${encouragement}`
+    : "お疲れさまでした。今回は手書きを採点できませんでした。次はゆっくり試しましょう。";
 }
 
 export function renderRecords(panel) {
@@ -163,95 +180,64 @@ export function renderRecords(panel) {
   const practiceDays = new Set(runs.map((run) => run.day));
   const stamps = stampDays();
   if (temporaryStamp) stamps.add(temporaryStamp);
-  const days = new Set([...practiceDays, ...stamps]);
   const today = new Date();
-  let streak = 0;
-  const current = new Date(today);
-  if (!days.has(dayKey(current))) current.setDate(current.getDate() - 1);
-  while (days.has(dayKey(current))) {
-    streak++;
-    current.setDate(current.getDate() - 1);
-  }
-  panel.querySelector("#record-days").textContent = `${days.size}日`;
-  panel.querySelector("#record-streak").textContent = `${streak}日`;
-  panel.querySelector("#record-total").textContent = `${runs.length}回`;
 
   const calendar = panel.querySelector("#record-calendar");
-  const month = new Date(today.getFullYear(), today.getMonth(), 1);
-  panel.querySelector("#record-month").textContent = `${month.getFullYear()}年${month.getMonth() + 1}月`;
-  calendar.replaceChildren();
-  for (const weekday of ["日", "月", "火", "水", "木", "金", "土"]) {
-    const label = document.createElement("span");
-    label.className = "calendar-heading";
-    label.textContent = weekday;
-    calendar.append(label);
-  }
-  for (let i = 0; i < month.getDay(); i++) calendar.append(document.createElement("span"));
-  while (month.getMonth() === today.getMonth()) {
-    const cell = document.createElement("span");
-    const key = dayKey(month);
-    const practiced = practiceDays.has(key);
-    cell.className = practiced ? "calendar-day practiced" : "calendar-day";
-    if (stamps.has(key)) cell.classList.add("stamped");
-    if (key === dayKey(today)) cell.classList.add("today");
-    cell.textContent = month.getDate();
-    cell.setAttribute("aria-label", `${month.getDate()}日${stamps.has(key) ? "、スタンプあり" : ""}${practiced ? "、練習済み" : ""}`);
-    calendar.append(cell);
-    month.setDate(month.getDate() + 1);
-  }
-
-  const achievements = [
-    ["はじめの一歩", runs.length > 0],
-    ["練習3日達成", practiceDays.size >= 3],
-    ["4種目に挑戦", new Set(runs.map((run) => run.id)).size >= 4],
-    ["計算100問完走", runs.some((run) => run.id === "sprint100")],
-    ["記憶ステップ3", runs.some((run) => (run.maxStep || run.nextLevel || 1) >= 3)],
-  ];
-  const awards = panel.querySelector("#record-awards");
-  awards.replaceChildren(...achievements.map(([name, earned]) => {
-    const item = document.createElement("li");
-    item.textContent = `${name} · ${earned ? "獲得" : "未獲得"}`;
-    if (earned) item.className = "earned";
-    return item;
-  }));
-
-  const recent = panel.querySelector("#record-recent");
-  recent.replaceChildren();
-  for (const run of runs.slice(-10).reverse()) {
-    const row = document.createElement("li");
-    for (const value of [trainingNames[run.id], run.day,
-      `${run.correct}/${run.total}正解 · ${formatTime(run.elapsed)}`]) {
-      const cell = document.createElement("span");
-      cell.textContent = value;
-      row.append(cell);
+  const drawCalendar = () => {
+    const month = new Date(today.getFullYear(), today.getMonth() + recordMonthOffset, 1);
+    const displayedMonth = month.getMonth();
+    panel.querySelector("#record-month").textContent = `${month.getFullYear()}年${displayedMonth + 1}月`;
+    panel.querySelector("#record-next-month").disabled = recordMonthOffset >= 0;
+    calendar.replaceChildren();
+    for (const weekday of ["日", "月", "火", "水", "木", "金", "土"]) {
+      const label = document.createElement("span");
+      label.className = "calendar-heading";
+      label.textContent = weekday;
+      calendar.append(label);
     }
-    recent.append(row);
-  }
-  panel.querySelector("#record-empty").hidden = runs.length > 0;
-  const bests = panel.querySelector("#record-bests");
-  bests.replaceChildren();
-  for (const [id, name] of Object.entries(trainingNames)) {
-    const entries = runs.filter((run) => run.id === id);
-    if (!entries.length) continue;
-    const best = entries.reduce((leader, run) => {
-      if (id === "focus") return run.correct > leader.correct ? run : leader;
-      const accuracy = run.correct / run.total;
-      const leadingAccuracy = leader.correct / leader.total;
-      return accuracy > leadingAccuracy || (accuracy === leadingAccuracy && run.elapsed < leader.elapsed)
-        ? run : leader;
-    });
-    const item = document.createElement("li");
-    item.textContent = `${name} · ${best.maxStep ? `最高ステップ${best.maxStep} · ` : ""}${best.correct}/${best.total}正解 · ${formatTime(best.elapsed)}`;
-    bests.append(item);
-  }
-  panel.querySelector("#record-bests-box").hidden = !bests.childElementCount;
-  const chartSelect = panel.querySelector("#record-chart-kind");
-  const selected = chartSelect.value || runs.at(-1)?.id;
-  const available = new Set(runs.map((run) => run.id));
-  chartSelect.replaceChildren(...Object.entries(trainingNames).filter(([id]) => available.has(id)).map(([id, name]) => {
-    return new Option(name, id, false, id === selected);
+    for (let i = 0; i < month.getDay(); i++) calendar.append(document.createElement("span"));
+    while (month.getMonth() === displayedMonth) {
+      const cell = document.createElement("span");
+      const key = dayKey(month);
+      const attended = stamps.has(key) || practiceDays.has(key);
+      cell.className = attended ? "calendar-day stamped" : "calendar-day";
+      if (key === dayKey(today)) cell.classList.add("today");
+      cell.textContent = month.getDate();
+      cell.setAttribute("aria-label", `${month.getDate()}日${attended ? "、出席" : ""}`);
+      calendar.append(cell);
+      month.setDate(month.getDate() + 1);
+    }
+  };
+  drawCalendar();
+  panel.querySelector("#record-prev-month").onclick = () => { recordMonthOffset--; drawCalendar(); };
+  panel.querySelector("#record-next-month").onclick = () => { if (recordMonthOffset < 0) recordMonthOffset++; drawCalendar(); };
+  const tabs = panel.querySelector("#record-mode-tabs");
+  const ids = [...new Set(runs.map((run) => run.id))];
+  let selected = tabs.querySelector('[aria-selected="true"]')?.dataset.mode || runs.at(-1)?.id;
+  if (!ids.includes(selected)) selected = ids[0];
+  const chooseMode = (id) => {
+    selected = id;
+    for (const tab of tabs.children) {
+      tab.setAttribute("aria-selected", String(tab.dataset.mode === id));
+      tab.tabIndex = tab.dataset.mode === id ? 0 : -1;
+    }
+    renderTrend(panel, runs, id);
+    const activeTab = [...tabs.children].find((tab) => tab.dataset.mode === id);
+    if (activeTab) tabs.scrollTo({ left: activeTab.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - activeTab.clientWidth) / 2, behavior: "smooth" });
+  };
+  tabs.replaceChildren(...ids.map((id) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.role = "tab";
+    button.dataset.mode = id;
+    button.textContent = trainingNames[id] || id;
+    button.addEventListener("click", () => chooseMode(id));
+    return button;
   }));
-  panel.querySelector("#record-chart-box").hidden = !runs.length;
-  if (runs.length) renderTrend(panel, runs, chartSelect.value);
-  chartSelect.onchange = () => renderTrend(panel, runs, chartSelect.value);
+  const nextMode = panel.querySelector("#record-next-mode");
+  nextMode.hidden = ids.length < 2;
+  nextMode.onclick = () => chooseMode(ids[(ids.indexOf(selected) + 1) % ids.length]);
+  panel.querySelector("#record-chart-empty").hidden = !!runs.length;
+  panel.querySelector("#record-chart").hidden = !runs.length;
+  if (runs.length) chooseMode(selected);
 }

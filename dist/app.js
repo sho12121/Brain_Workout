@@ -1,5 +1,5 @@
 import { playCorrectSound, prepareCorrectSound, stopCorrectSound } from "./practice-audio.js";
-import { nextSessionPace, nextSessionStep, paceDelayFromStart } from "./adaptive-pace.js";
+import { nextSessionPace, nextSessionStep, paceDelayFromStart, questionSeconds } from "./adaptive-pace.js";
 import { pendingRecognitionTargets, recordRecognitionMiss, resolveRecognitionMiss } from "./recognition-priority.js";
 import { createTapTraining } from "./tap-training.js";
 import { renderRecords, renderRunResult, saveRun, stampedToday, stampToday, startingSettings, trainingNames } from "./training-records.js";
@@ -16,7 +16,7 @@ const recognitionStatus = byId("recognition-status");
 const collectionStatus = byId("collection-status");
 const result = byId("result");
 const skip = byId("skip");
-const download = byId("download");
+const sendSamplesButton = byId("send-samples-button");
 const practiceBox = byId("practice-box");
 const practiceStatus = byId("practice-feedback");
 const questionSlot = byId("question");
@@ -63,6 +63,7 @@ let soundEnabled = true;
 let inferenceQueue = Promise.resolve();
 let database;
 let sampleCount = 0;
+let collectionAdminKey = "";
 let prompt;
 let deck = [];
 let priorityPrompt = false;
@@ -88,6 +89,12 @@ let recognitionTimer;
 let advanceTimer;
 let padRevision = 0;
 let pausedPractice;
+const questionTime = byId("question-time");
+let questionDeadline = 0;
+let questionRemaining = 0;
+let questionFrame;
+let checkingAnswer = false;
+let awaitingDeadlineRecognition = false;
 
 const practiceTeacher = createTeacherDialogue(byId("practice-coach"), () => soundEnabled);
 const trainingTeacher = createTeacherDialogue(byId("training-coach"), () => soundEnabled);
@@ -201,7 +208,7 @@ soundToggle.addEventListener("click", () => {
 function updateButtons() {
   clearButton.disabled = !hasInk || busy;
   submitButton.disabled = !hasInk || pointer !== null || busy || !(mode === "collection" ? database : model);
-  download.disabled = !sampleCount || busy;
+  sendSamplesButton.disabled = !sampleCount || busy || !collectionAdminKey;
   skip.disabled = busy;
   for (const button of Object.values(navigation)) button.disabled = busy;
   byId("count").textContent = sampleCount + "枚";
@@ -250,9 +257,14 @@ function position(event) {
 
 pad.addEventListener("pointerdown", (event) => {
   if (busy || pauseDialog.open || advanceTimer !== undefined || pointer !== null || event.button !== 0) return;
+  if (mode === "practice" && questionDeadline && performance.now() >= questionDeadline) {
+    tickQuestionTimer();
+    return;
+  }
+  if (awaitingDeadlineRecognition) return;
   event.preventDefault();
   if (mode === "practice") {
-    startPracticeClock();
+    checkingAnswer = false;
     if (soundEnabled) prepareCorrectSound();
   }
   invalidateReading();
@@ -301,7 +313,14 @@ for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
     schedulePracticeRecognition();
   });
 }
-clearButton.addEventListener("click", clearPad);
+clearButton.addEventListener("click", () => {
+  if (awaitingDeadlineRecognition) {
+    timeoutPractice();
+    return;
+  }
+  clearPad();
+  if (mode === "practice") checkingAnswer = false;
+});
 
 function normalizedPixels() {
   const source = ink.getImageData(0, 0, pad.width, pad.height).data;
@@ -381,6 +400,15 @@ function makeQuestions(count) {
   return shuffle(Object.values(choices).flatMap((group) => shuffle(group).slice(0, count / 4)));
 }
 
+function makeSpeedQuestions() {
+  const addition = [], subtraction = [];
+  for (let left = 0; left <= 9; left++) for (let right = 0; right <= 9; right++) {
+    addition.push({ left, right, operator: "＋", answer: left + right });
+    if (left >= right) subtraction.push({ left, right, operator: "−", answer: left - right });
+  }
+  return shuffle([...shuffle(addition).slice(0, 15), ...shuffle(subtraction).slice(0, 15)]);
+}
+
 function makeSums() {
   return Array.from({ length: 15 }, (_, index) => {
     const numbers = Array.from({ length: 3 + Math.floor(index / 5) }, () => 1 + Math.floor(Math.random() * 9));
@@ -402,6 +430,8 @@ function equationElement(question, answer = "?") {
 function renderQuestion(animate = false) {
   const remembering = warmupIndex < warmup.length;
   const question = remembering ? warmup[warmupIndex] : questions[questionIndex];
+  if (remembering || !question) stopQuestionTimer();
+  else startQuestionTimer(questionSeconds(practicePace) * 1000);
   const recall = practiceId === "recall";
   if (recall && !remembering && question) {
     question.answer = recallCards[warmup.length + questionIndex - practiceStep].answer;
@@ -416,8 +446,9 @@ function renderQuestion(animate = false) {
     : `${practiceStep}問前の答えを書いてください。`;
   byId("memory-warmup").hidden = !remembering;
   passAnswer.hidden = !recall || remembering || !question;
+  passAnswer.textContent = "パス";
 
-  const conveyor = practiceId === "sprint20" || practiceId === "sprint100";
+  const conveyor = practiceId === "sprint20" || practiceId === "speed30";
   questionLane.classList.toggle("conveyor", conveyor);
   if (conveyor) {
     const previous = questions[questionIndex - 1];
@@ -468,6 +499,7 @@ function beginPractice(id = practiceId, { speak = true } = {}) {
   practiceOutcomes = [];
   firstAttemptCorrect = undefined;
   misreadRecorded = false;
+  awaitingDeadlineRecognition = false;
   const settings = startingSettings(id);
   practiceStep = practiceStartStep = settings.step;
   practicePace = settings.pace;
@@ -482,7 +514,7 @@ function beginPractice(id = practiceId, { speak = true } = {}) {
     warmup = recallCards.slice(0, practiceStep);
     questions = recallCards.slice(practiceStep).map((card) => ({ ...card }));
   } else {
-    questions = id === "sum" ? makeSums() : makeQuestions(id === "sprint100" ? 100 : 20);
+    questions = id === "sum" ? makeSums() : id === "speed30" ? makeSpeedQuestions() : makeQuestions(20);
   }
   practiceTeacher.say(id === "recall" ? "まずは答えを覚えるところから。焦らずに始めましょう。"
     : "一問ずつ、リズムをつかんでいきましょう。", { speak });
@@ -494,7 +526,7 @@ function updatePracticeHeading() {
   byId("title").textContent = practiceId === "sprint20" ? "手書きで計算練習" : trainingNames[practiceId];
   const instructions = {
     sprint20: "1桁どうしの計算20問。答えを書くと自動で読み取ります。",
-    sprint100: "1桁どうしの計算100問。答えを書くと自動で読み取ります。",
+    speed30: "足し算と引き算を30問。時間内に書くと自動で読み取ります。",
     recall: `計算をしながら、少し前の答えを思い出します。現在は${practiceStep}問前です。`,
     sum: "表示された数字をすべて足して、合計を書いてください。",
   };
@@ -511,7 +543,56 @@ function pausePracticeClock() {
   startedAt = null;
 }
 
+function stopQuestionTimer() {
+  cancelAnimationFrame(questionFrame);
+  questionDeadline = 0;
+  questionTime.hidden = true;
+  pausePracticeClock();
+}
+
+function startQuestionTimer(milliseconds = questionRemaining) {
+  cancelAnimationFrame(questionFrame);
+  questionRemaining = milliseconds;
+  questionTime.max = questionSeconds(practicePace);
+  questionTime.value = milliseconds / 1000;
+  questionTime.hidden = false;
+  if (!model || pauseDialog.open) return;
+  startPracticeClock();
+  questionDeadline = performance.now() + milliseconds;
+  questionFrame = requestAnimationFrame(tickQuestionTimer);
+}
+
+function tickQuestionTimer() {
+  if (!questionDeadline || mode !== "practice" || pauseDialog.open) return;
+  questionRemaining = Math.max(0, questionDeadline - performance.now());
+  questionTime.value = questionRemaining / 1000;
+  if (questionRemaining <= 0) {
+    cancelAnimationFrame(questionFrame);
+    questionDeadline = 0;
+    if (checkingAnswer && pointer === null && hasInk) {
+      awaitingDeadlineRecognition = true;
+      pausePracticeClock();
+    } else timeoutPractice();
+  } else questionFrame = requestAnimationFrame(tickQuestionTimer);
+}
+
+function timeoutPractice() {
+  awaitingDeadlineRecognition = false;
+  advancePractice(false);
+  if (mode === "practice") showPracticeFeedback("時間切れ。次の問題へ進みます。", "retry");
+}
+
+function holdQuestionTimer() {
+  if (questionDeadline) questionRemaining = Math.max(0, questionDeadline - performance.now());
+  cancelAnimationFrame(questionFrame);
+  questionDeadline = 0;
+  pausePracticeClock();
+}
+
 function advancePractice(correct) {
+  stopQuestionTimer();
+  checkingAnswer = false;
+  awaitingDeadlineRecognition = false;
   if (firstAttemptCorrect === undefined) {
     firstAttemptCorrect = correct;
     practiceOutcomes.push(correct);
@@ -526,9 +607,9 @@ function advancePractice(correct) {
     const total = questions.length;
     finishTraining({ id: practiceId, elapsed: Math.round(elapsedPractice), correct: correctAnswers,
       total, startStep: practiceId === "recall" ? practiceStartStep : undefined,
-      endStep: practiceId === "recall" ? nextSessionStep(correctAnswers / total, practiceStep) : undefined,
+      endStep: practiceId === "recall" ? (total ? nextSessionStep(correctAnswers / total, practiceStep) : practiceStep) : undefined,
       maxStep: practiceId === "recall" ? practiceStep : undefined,
-      startPace: practicePace, endPace: nextSessionPace(correctAnswers / total, practicePace) });
+      startPace: practicePace, endPace: total ? nextSessionPace(correctAnswers / total, practicePace) : practicePace });
     return;
   }
   if (questionIndex === Math.floor(questions.length / 2)) {
@@ -545,14 +626,23 @@ function showPracticeFeedback(message, tone = "") {
 function schedulePracticeRecognition() {
   if (mode !== "practice" || pauseDialog.open || warmupIndex < warmup.length || !model || !hasInk
     || pointer !== null || !questions[questionIndex]) return;
+  if (questionDeadline && performance.now() >= questionDeadline) {
+    tickQuestionTimer();
+    return;
+  }
   clearTimeout(recognitionTimer);
+  checkingAnswer = true;
   const stoppedAt = performance.now();
   recognitionTimer = setTimeout(() => readPracticeAnswer(stoppedAt), inferenceStartPause);
 }
 
 async function readPracticeAnswer(stoppedAt) {
   const pixels = normalizedPixels();
-  if (!pixels) return;
+  if (!pixels) {
+    checkingAnswer = false;
+    if (awaitingDeadlineRecognition) timeoutPractice();
+    return;
+  }
   const revision = padRevision;
   const question = questions[questionIndex];
   try {
@@ -566,15 +656,14 @@ async function readPracticeAnswer(stoppedAt) {
   } catch (error) {
     if (revision !== padRevision) return;
     console.error(error);
-    showPracticeFeedback("認識に失敗しました。もう一度書いてください。", "retry");
+    if (awaitingDeadlineRecognition) { timeoutPractice(); return; }
+    showPracticeFeedback("読み取れませんでした。時間内に消して書き直してください。", "retry");
+    checkingAnswer = false;
   }
 }
 
 function showPracticePrediction(value, correct, confident) {
-  if (firstAttemptCorrect === undefined && (correct || confident)) {
-    firstAttemptCorrect = correct;
-    practiceOutcomes.push(correct);
-  }
+  if (awaitingDeadlineRecognition && !correct) { timeoutPractice(); return; }
   result.textContent = value;
   recognitionStatus.textContent = "数字を読み取りました。";
   if (!correct) {
@@ -583,12 +672,15 @@ function showPracticePrediction(value, correct, confident) {
       misreadRecorded = true;
     }
     showPracticeFeedback(confident
-      ? `${value} と読み取りました。「消す」で書き直してください。`
-      : "判定が曖昧です。「消す」で書き直してください。", "retry");
+      ? `${value} と読み取りました。時間内に「消す」で書き直してください。`
+      : "判定が曖昧です。時間内に「消す」で書き直してください。", "retry");
+    checkingAnswer = false;
     return;
   }
+  checkingAnswer = false;
+  stopQuestionTimer();
   showPracticeFeedback(`正解！ ${value}`, "correct");
-  if (practiceId === "sprint20" || practiceId === "sprint100") {
+  if (practiceId === "sprint20" || practiceId === "speed30") {
     const answerCell = questionSlot.querySelector(".equation-answer");
     if (answerCell) {
       answerCell.textContent = value;
@@ -635,12 +727,14 @@ function startTraining(id) {
   byId("intro-step").textContent = id === "sequence" ? `位置${step + 2}個（${pace}）`
     : ["recall", "shapes"].includes(id) ? `${step}バック（${pace}）` : pace;
   const descriptions = {
-    sprint20: "計算の答えを下の枠に書きます。20問続けましょう。", sprint100: "計算の答えを下の枠に書きます。100問続けましょう。",
+    sprint20: "計算の答えを下の枠に書きます。20問続けましょう。", speed30: "足し算・引き算の答えを時間内に書きます。30問続けましょう。",
     recall: "計算の答えを覚え、少し後で下の枠に書きます。", sum: "表示された数字を足し、答えを下の枠に書きます。",
     multiples: "出た数字が倍数なら「はい」、違えば「いいえ」を押します。", shapes: "図形を覚え、少し前と同じなら「はい」、違えば「いいえ」を押します。",
     sequence: "光る場所を順番に覚え、光り終わったら同じ順で押します。", focus: "画面の問いを読み、時間内に「はい」「いいえ」で答えます。",
   };
-  byId("intro-description").textContent = descriptions[id];
+  byId("intro-description").textContent = descriptions[id] + (id === "sequence"
+    ? " 光り終わってから入力時間が始まります。"
+    : ` 1問の制限時間は約${questionSeconds(pace)}秒です。`);
   byId("training-menu").hidden = true;
   byId("training-intro").hidden = false;
   byId("intro-start").focus({ preventScroll: true });
@@ -672,12 +766,16 @@ function protectActiveRun(event) {
 function switchMode(newMode, { writeId, tapId, leaveGame = false } = {}) {
   if (isPlaying() && !leaveGame) return;
   if (["practice", "training", "tap"].includes(newMode) && !stampedToday()) newMode = "checkin";
+  if (newMode === "collection" && !collectionAdminKey) newMode = "collection-login";
   if (mode === newMode) {
     if (mode === "checkin" && !stampedToday()) renderCheckin();
     return;
   }
   const oldMode = mode;
+  if (mode === "collection" && newMode !== "collection") collectionAdminKey = "";
   if (mode === "practice") {
+    stopQuestionTimer();
+    checkingAnswer = false;
     pausePracticeClock();
     practiceTeacher.stop();
   }
@@ -697,13 +795,14 @@ function switchMode(newMode, { writeId, tapId, leaveGame = false } = {}) {
     else item.removeAttribute("aria-current");
   });
   pauseButton.hidden = byId("play-indicator").hidden = !isPlaying();
-  navigation.training.hidden = !["records", "recognition", "collection"].includes(mode);
+  navigation.training.hidden = !["records", "recognition", "collection", "collection-login"].includes(mode);
   if (isPlaying()) window.addEventListener("beforeunload", protectActiveRun);
   else window.removeEventListener("beforeunload", protectActiveRun);
   const practicing = mode === "practice";
   const collecting = mode === "collection";
   const writing = practicing || collecting || mode === "recognition";
   byId("handwriting-workspace").hidden = !writing;
+  byId("collection-login-panel").hidden = mode !== "collection-login";
   checkinPanel.hidden = mode !== "checkin";
   sessionPanel.hidden = mode !== "session";
   trainingPanel.hidden = mode !== "training" && mode !== "tap";
@@ -723,11 +822,12 @@ function switchMode(newMode, { writeId, tapId, leaveGame = false } = {}) {
   byId("practice-coach").hidden = !practicing;
   byId("result-box").hidden = collecting;
   byId("collection-box").hidden = !collecting;
-  const titles = { recognition: "手書きの数字を読む", collection: "学習データを集める",
+  const titles = { recognition: "手書きの数字を読む", collection: "学習データを集める", "collection-login": "学習データを集める",
     training: "練習メニュー", tap: trainingNames[tapId], records: "練習記録", checkin: "今日の日記", session: "お疲れさまでした" };
   const helpers = {
     recognition: "1つの枠に、0〜99の数字を書いてください。",
     collection: "表示された数字を1つの枠に書いて、正解付きで保存します。",
+    "collection-login": "管理キーを入力してから手書き画面を開きます。",
     training: "計算・記憶・判断から、今日の練習を選びます。",
     tap: "",
     records: "完了した練習の成績と日付を、このブラウザに記録します。",
@@ -739,6 +839,7 @@ function switchMode(newMode, { writeId, tapId, leaveGame = false } = {}) {
     byId("title").textContent = titles[mode];
     byId("helper").textContent = helpers[mode];
   }
+  if (mode === "collection-login") byId("collection-admin-key").focus({ preventScroll: true });
   submitButton.textContent = collecting ? "保存して次へ" : "認識する";
   if (collecting) {
     deferredPriority.clear();
@@ -761,6 +862,7 @@ function openPause() {
   stopCorrectSound();
   if (mode === "practice") {
     pausedPractice = { clockRunning: startedAt !== null, accepted: advanceTimer !== undefined };
+    holdQuestionTimer();
     pausePracticeClock();
     invalidateReading();
     clearTimeout(advanceTimer);
@@ -787,7 +889,10 @@ function resumeGame() {
     if (pausedPractice.accepted) {
       advanceTimer = setTimeout(() => advancePractice(true), paceDelayFromStart(practiceOutcomes, nextQuestionPause, practicePace));
     }
-    else schedulePracticeRecognition();
+    else {
+      if (!awaitingDeadlineRecognition) startQuestionTimer(questionRemaining);
+      schedulePracticeRecognition();
+    }
     pausedPractice = undefined;
   } else if (mode === "tap") {
     tapTraining.resume();
@@ -810,6 +915,17 @@ byId("quit-training").addEventListener("click", () => {
 
 for (const [name, button] of Object.entries(navigation)) button.addEventListener("click", () => {
   switchMode(name);
+});
+byId("collection-login").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (mode !== "collection-login") return;
+  const input = byId("collection-admin-key");
+  const key = input.value.trim();
+  if (!/^[A-Za-z0-9]{8}$/.test(key)) return;
+  collectionAdminKey = key;
+  input.value = "";
+  byId("collection-login-status").textContent = "";
+  switchMode("collection");
 });
 trainingPanel.querySelectorAll("[data-write]").forEach((button) => button.addEventListener("click", () => startTraining(button.dataset.write)));
 trainingPanel.querySelectorAll("[data-tap]").forEach((button) => button.addEventListener("click", () => startTraining(button.dataset.tap)));
@@ -843,7 +959,6 @@ warmupButton.addEventListener("click", () => {
 });
 passAnswer.addEventListener("click", () => {
   if (pauseDialog.open || advanceTimer !== undefined || !questions[questionIndex]) return;
-  startPracticeClock();
   advancePractice(false);
 });
 skip.addEventListener("click", () => {
@@ -934,6 +1049,7 @@ async function loadModel() {
     const session = activeUrl ? await openSession(activeUrl).catch(() => openSession(bundledUrl)) : await openSession(bundledUrl);
     model = { session, Tensor: ort.Tensor };
     resetReadingFeedback();
+    if (mode === "practice" && questionRemaining > 0 && !questionDeadline && !checkingAnswer) startQuestionTimer(questionRemaining);
     schedulePracticeRecognition();
   } catch (error) {
     console.error(error);
@@ -978,21 +1094,32 @@ submitButton.addEventListener("click", async () => {
   }
 });
 
-download.addEventListener("click", async () => {
+sendSamplesButton.addEventListener("click", async () => {
+  if (busy || !sampleCount || !database || !collectionAdminKey || mode !== "collection") return;
   busy = true;
   updateButtons();
   try {
     const samples = await sampleRequest("readonly", (store) => store.getAll());
-    const file = new Blob([JSON.stringify({ version: 1, width, height, samples })], { type: "application/json" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(file);
-    link.download = "digit-samples-" + new Date().toISOString().slice(0, 10) + ".json";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    collectionStatus.textContent = samples.length + "枚を書き出しました。";
+    const selected = samples.slice(-750);
+    const response = await fetch("./api/training", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${collectionAdminKey}` },
+      body: JSON.stringify({ version: 1, width, height, samples: selected }),
+      cache: "no-store",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      collectionStatus.textContent = "管理キーが正しくありません。もう一度入力してください。";
+      collectionAdminKey = "";
+      switchMode("collection-login");
+      byId("collection-login-status").textContent = "管理キーが正しくありません。もう一度入力してください。";
+      return;
+    }
+    if (!response.ok) throw new Error(payload.error || "クラウド学習に接続できませんでした。");
+    collectionStatus.textContent = `${selected.length}枚を送りました。追加学習を開始しました。進み具合を確認してください。`;
   } catch (error) {
     console.error(error);
-    collectionStatus.textContent = "書き出しに失敗しました。もう一度お試しください。";
+    collectionStatus.textContent = error.message || "送信に失敗しました。もう一度お試しください。";
   } finally {
     busy = false;
     updateButtons();

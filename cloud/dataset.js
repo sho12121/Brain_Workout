@@ -5,10 +5,10 @@ const base64Characters = /^[A-Za-z0-9+/]+$/;
 
 export function validateSamples(input) {
   if (input?.version !== 1 || input.width !== 80 || input.height !== 48 || !Array.isArray(input.samples)) {
-    throw new Error("このアプリから書き出した手書きデータのJSONを選んでください。");
+    throw new Error("このアプリで保存した手書きデータを送ってください。");
   }
   if (!input.samples.length || input.samples.length > maxSamples) {
-    throw new Error(`学習データは1〜${maxSamples}件のファイルを選んでください。`);
+    throw new Error(`学習データは1〜${maxSamples}件ずつ送ってください。`);
   }
   const samples = input.samples.map((sample, index) => {
     const { label, pixels } = sample || {};

@@ -106,6 +106,10 @@ canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: 
 .data { display: flex; justify-content: space-between; gap: 8px; margin-top: 18px; padding-block: 13px; border-top: 1px solid var(--line); }
 .data span { color: var(--muted); font-size: .875rem; }
 .export { width: 100%; }
+.collection-send { display: grid; gap: 8px; margin-top: 16px; }
+.collection-send label { font-size: .9rem; font-weight: 700; }
+.collection-send input { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+.collection-send + #cloud-training-link { margin-top: 8px; }
 
 .training-grid, .records-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .training-card {
@@ -136,6 +140,16 @@ canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: 
 .record-stats dd { margin: 3px 0 0; color: #143f88; font-size: 1.25rem; font-weight: 750; }
 .training-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .training-calendar span { display: grid; min-height: 30px; place-items: center; border-radius: 5px; font-size: .875rem; }
+.records-grid { align-items: start; }
+.records-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.records-heading h2 { margin: 0; }
+.calendar-navigation { display: flex; align-items: center; gap: 8px; font-weight: 700; white-space: nowrap; }
+.calendar-navigation button { min-width: 36px; min-height: 36px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: inherit; font: inherit; font-size: 1.4rem; cursor: pointer; }
+.calendar-navigation button:disabled { opacity: .35; cursor: default; }
+.records-calendar-card .calendar-day { position: relative; min-height: 42px; }
+.records-calendar-card .calendar-day.stamped { border: 0; background: transparent; color: inherit; }
+.records-calendar-card .calendar-day.stamped::before { position: absolute; inset: 2px; border: 2px solid #b45d41; border-radius: 50%; content: ""; transform: rotate(-13deg); }
+.records-calendar-card .calendar-day.today { outline: 1px solid #547ac2; outline-offset: -1px; }
 .calendar-heading { color: var(--muted); }
 .calendar-day.practiced { background: #d5f0e8; color: #145745; font-weight: 750; }
 .calendar-day.today { outline: 1px solid #547ac2; outline-offset: -1px; }
@@ -150,6 +164,7 @@ canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: 
 #record-bests-box h2 { margin-top: 20px; }
 .chart-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .chart-heading label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+.chart-heading label[hidden] { display: none; }
 .chart-heading select { font: inherit; color: #16243a; padding: 7px; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
 .record-chart { list-style: none; margin: 10px 0 0; padding: 0; }
 .record-chart li {
@@ -159,6 +174,25 @@ canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: 
 .chart-meter { display: block; height: 10px; border-radius: 4px; overflow: hidden; background: #e8eef6; }
 .chart-meter::before { display: block; content: ""; width: var(--bar); height: 100%; background: #4f79c0; }
 .record-chart strong { text-align: right; }
+.record-history { min-width: 0; overflow: hidden; }
+.record-line-chart { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-height: 210px; margin-top: 12px; overflow-x: auto; overflow-y: hidden; }
+.record-line-chart svg { display: block; min-width: 360px; height: auto; }
+.record-mode-header { display: flex; align-items: stretch; width: 100%; min-width: 0; overflow: hidden; border-bottom: 2px solid #24655e; background: #f2f5ef; }
+.record-mode-tabs { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; scrollbar-width: none; }
+.record-mode-tabs::-webkit-scrollbar { display: none; }
+.record-mode-tabs button, .record-next-mode { flex: 0 0 auto; min-height: 48px; padding: 8px 15px; border: 0; border-right: 1px solid #ccd7d0; background: transparent; color: #31514d; font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.record-mode-tabs button[aria-selected="true"] { color: #fff; background: #24655e; font-weight: 800; }
+.record-mode-tabs button:focus-visible, .record-next-mode:focus-visible { outline: 3px solid #e59b5d; outline-offset: -3px; }
+.record-next-mode { flex: 0 0 48px; min-width: 48px; border-left: 2px solid #24655e; border-right: 0; background: #e2eee7; color: #164e45; font-size: 1.2rem; }
+.record-next-mode:active { background: #d8ede0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.chart-axis-line { stroke: #526568; stroke-width: 1.5; }
+.chart-speed-label { font-size: 16px; font-weight: 800; }
+.chart-date-label { font-size: 11px; }
+.chart-grid-line { stroke: var(--line); stroke-width: 1; }
+.chart-axis-label { fill: var(--muted); font: 12px system-ui, sans-serif; }
+.chart-trend-line { fill: none; stroke: #16756a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.chart-trend-point { fill: #fff; stroke: #16756a; stroke-width: 2.5; }
 .checkin-card, .session-card { width: min(100%, 720px); }
 .checkin-stamp { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 105px; }
 .checkin-stamp h2 { font-size: clamp(1.25rem, 4vw, 1.7rem); }

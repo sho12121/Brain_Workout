@@ -27,13 +27,13 @@ export function createTrainingHandler({
 } = {}) {
   async function start(request) {
     const bytes = await request.arrayBuffer();
-    if (bytes.byteLength > maxUploadBytes) return json({ error: "JSONは4 MB以下にしてください。" }, 413);
+    if (bytes.byteLength > maxUploadBytes) return json({ error: "一度に送れる手書きデータは4 MBまでです。" }, 413);
     let dataset;
     try {
       dataset = validateSamples(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
     } catch (error) {
       return json({ error: error instanceof SyntaxError || error instanceof TypeError
-        ? "JSONを読み取れませんでした。" : error.message }, 400);
+        ? "手書きデータを読み取れませんでした。" : error.message }, 400);
     }
     const active = await store.readJson(storage.activeModelPath);
     const baseVersion = active?.value.version || "bundled";
@@ -48,7 +48,7 @@ export function createTrainingHandler({
       known.add(hash);
       return true;
     });
-    if (!dataset.samples.length) return json({ error: "採用済みモデルで使った画像と同じです。新しく書いた数字を含むJSONを選んでください。" }, 400);
+    if (!dataset.samples.length) return json({ error: "採用済みモデルで使った画像と同じです。新しく数字を書いてから送ってください。" }, 400);
     const now = Date.now();
     const id = `${String(9999999999999 - now).padStart(13, "0")}-${randomUUID().replaceAll("-", "")}`;
     const job = {

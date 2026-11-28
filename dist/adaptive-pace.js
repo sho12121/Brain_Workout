@@ -1,5 +1,8 @@
 // Recent answers adjust response timing; the full session decides the next setting.
 export const paceNames = ["ゆっくり", "ふつう", "速", "かなり速", "最速"];
+export function questionSeconds(name) {
+  return [5, 4, 3.5, 3, 2.5][Math.max(0, paceNames.indexOf(name))];
+}
 export function recentAccuracy(outcomes, count = 5) {
   const recent = outcomes.slice(-count);
   return recent.length ? recent.filter(Boolean).length / recent.length : 0;
@@ -26,9 +29,7 @@ export function nextSessionPace(accuracy, current) {
 }
 
 export function focusSeconds(outcomes, initialPace = "ふつう") {
-  const base = [7, 6, 5, 4.5, 4][Math.max(0, paceNames.indexOf(initialPace))];
-  if (outcomes.length < 4) return base;
-  return recentAccuracy(outcomes) >= 0.8 ? Math.max(4, base - 1) : base;
+  return questionSeconds(initialPace);
 }
 
 export function paceFactor(name) {

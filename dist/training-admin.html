@@ -9,13 +9,13 @@
   <link rel="stylesheet" href="./game.css">
   <link rel="stylesheet" href="./design.css">
   <link rel="stylesheet" href="./training-admin.css">
-  <script type="module" src="./training-admin.js"></script>
+  <script type="module" src="./training-admin.js?v=2"></script>
 </head>
 <body>
   <main class="game-scene training-admin">
     <a href="./index.html">練習室に戻る</a>
     <h1>クラウド追加学習</h1>
-    <p class="intro">手書きデータのJSONを送り、検証結果を確認してモデルを採用します。</p>
+    <p class="intro">「学習データを集める」で手書きを送った後、ここで進み具合を確認してモデルを採用します。</p>
     <form id="admin-login" class="card admin-form">
       <label for="admin-key">管理キー（半角英数字8文字）</label>
       <input id="admin-key" type="password" required minlength="8" maxlength="8"
@@ -24,12 +24,6 @@
     </form>
     <p id="admin-status" class="admin-status" role="status"></p>
     <div id="admin-panel" hidden>
-      <form id="upload-samples" class="card admin-form">
-        <label for="sample-file">学習データのJSON</label>
-        <input id="sample-file" type="file" accept=".json,application/json" required>
-        <small>1回に最大750件、4 MBまで。以前に採用した画像は自動で除外します。</small>
-        <button class="button primary" id="submit-upload" type="submit">アップロードして学習</button>
-      </form>
       <section class="card admin-results">
         <div class="admin-row"><h2>学習ジョブ</h2><button class="button secondary" id="refresh-jobs" type="button">更新</button></div>
         <p id="active-model"></p>

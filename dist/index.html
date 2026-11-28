@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#0b1424">
   <meta name="description" content="手書きの計算と、数字や図形を使った記憶練習。">
   <title>毎日の脳トレ</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=5">
   <link rel="stylesheet" href="./game.css">
   <link rel="stylesheet" href="./design.css">
   <link rel="stylesheet" href="./menu-carousel.css?v=2">
   <link rel="stylesheet" href="./mobile-play.css">
-  <script type="module" src="./app.js?v=2"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </head>
 <body>
   <header class="topbar">
@@ -45,6 +45,16 @@
       <div id="checkin-coach" class="coach" hidden></div>
       <div class="training-actions"><button type="button" class="button primary" id="checkin-continue" hidden>種目を選ぶ</button></div>
     </section>
+    <section id="collection-login-panel" class="card checkin-card" hidden aria-label="学習データ収集の管理キー">
+      <h2>学習データを集める</h2>
+      <p>はじめに管理キーを入力してください。キーは送信時に確認します。</p>
+      <form id="collection-login" class="collection-send">
+        <label for="collection-admin-key">管理キー（半角英数字8文字）</label>
+        <input id="collection-admin-key" type="password" required minlength="8" maxlength="8" pattern="[A-Za-z0-9]{8}" autocomplete="current-password">
+        <button type="submit" class="button primary">手書きを始める</button>
+      </form>
+      <p id="collection-login-status" class="status" role="status"></p>
+    </section>
     <div class="workspace" id="handwriting-workspace" hidden>
       <section class="card writing" aria-labelledby="writing-title">
         <div id="practice-box" class="practice-box">
@@ -52,6 +62,7 @@
             <progress id="progress" max="20" value="0" aria-label="進んだ問題数"></progress>
             <span id="question-count"></span>
           </div>
+          <progress id="question-time" class="question-time" max="4" value="4" aria-label="この問題の残り時間" hidden></progress>
           <p class="memory-note" id="memory-note" hidden></p>
           <div id="question-lane" class="question-lane">
             <div id="previous-question" class="lane-adjacent" aria-label="前の問題" hidden></div>
@@ -96,8 +107,8 @@
             <span>保存した枚数</span>
             <strong id="count">0枚</strong>
           </div>
-          <button type="button" id="download" class="button secondary export" disabled>学習データを書き出す</button>
-          <a class="button secondary export" id="cloud-training-link" href="./training-admin.html">クラウド追加学習</a>
+          <button type="button" id="send-samples-button" class="button primary export" disabled>保存した手書きを送って学習</button>
+          <a class="button secondary export" id="cloud-training-link" href="./training-admin.html">学習の進み具合を見る</a>
         </div>
       </aside>
     </div>
@@ -125,7 +136,7 @@
               <p class="menu-page-intro">手書きで答える、今日の主役の練習です。</p>
               <div class="training-grid">
                 <button class="training-card" type="button" data-write="sprint20"><b aria-hidden="true">20</b><strong>計算20問</strong><span>短いタイムアタック</span></button>
-                <button class="training-card" type="button" data-write="sprint100"><b aria-hidden="true">100</b><strong>計算100問</strong><span>ペースを保って解く</span></button>
+                <button class="training-card" type="button" data-write="speed30"><b aria-hidden="true">30</b><strong>スピード足し引き30</strong><span>足し算・引き算を30問</span></button>
                 <button class="training-card" type="button" data-write="recall"><b aria-hidden="true">↻</b><strong>答えのバトン</strong><span>少し前の答えを思い出す</span></button>
                 <button class="training-card" type="button" data-write="sum"><b aria-hidden="true">＋</b><strong>まとめ足し</strong><span>出ている数を全部足す</span></button>
               </div>
@@ -217,36 +228,18 @@
       </div>
     </section>
     <section id="records-panel" class="records-grid" hidden aria-label="練習記録">
-      <div class="card">
-        <h2>練習カレンダー</h2>
-        <dl class="record-stats">
-          <div><dt>出席した日</dt><dd id="record-days"></dd></div>
-          <div><dt>連続出席</dt><dd id="record-streak"></dd></div>
-          <div><dt>完了した練習</dt><dd id="record-total"></dd></div>
-        </dl>
-        <p id="record-month" class="training-rule"></p>
+      <div class="card records-calendar-card">
+        <div class="records-heading"><h2>出席カレンダー</h2><div class="calendar-navigation"><button type="button" id="record-prev-month" aria-label="前の月">‹</button><span id="record-month"></span><button type="button" id="record-next-month" aria-label="次の月">›</button></div></div>
         <div id="record-calendar" class="training-calendar"></div>
-        <p class="training-rule calendar-legend">丸印はスタンプ、緑の背景は練習した日</p>
       </div>
-      <div class="card">
-        <h2>達成バッジ</h2>
-        <ul id="record-awards" class="record-awards"></ul>
-      </div>
-      <div class="card record-history">
-        <h2>最近の練習</h2>
-        <p id="record-empty">練習を終えると、ここに記録が残ります。</p>
-        <ul id="record-recent"></ul>
-        <div id="record-bests-box" hidden><h2>種目別ベスト</h2><ul id="record-bests"></ul></div>
-      </div>
-      <div class="card record-history" id="record-chart-box" hidden>
-        <div class="chart-heading">
-          <h2>成績の推移</h2>
-          <label for="record-chart-kind">種目
-            <select id="record-chart-kind"></select>
-          </label>
+      <div class="card record-history" id="record-chart-box">
+        <h2 class="visually-hidden">成長グラフ</h2>
+        <div class="record-mode-header">
+          <div id="record-mode-tabs" class="record-mode-tabs" role="tablist" aria-label="成長グラフの種目"></div>
+          <button type="button" id="record-next-mode" class="record-next-mode" aria-label="次の種目を表示">▶</button>
         </div>
-        <p class="training-rule" id="record-chart-unit"></p>
-        <ol class="record-chart" id="record-chart"></ol>
+        <p id="record-chart-empty" class="training-rule" hidden>練習を終えると、ここに成長が表示されます。</p>
+        <div class="record-line-chart" id="record-chart" role="img"></div>
       </div>
     </section>
     <p class="audio-credit">効果音「クイズ ピンポン05-1」 <a href="https://otologic.jp/free/se/quiz01.html">OtoLogic</a>
