@@ -1,8 +1,8 @@
 import { playCorrectSound, prepareCorrectSound, stopCorrectSound } from "./practice-audio.js";
 import { nextSessionPace, nextSessionStep, paceDelayFromStart, questionSeconds } from "./adaptive-pace.js?v=3";
 import { pendingRecognitionTargets, recordRecognitionMiss, resolveRecognitionMiss } from "./recognition-priority.js";
-import { createTapTraining } from "./tap-training.js?v=4";
-import { lastTrainingRun, renderRecords, renderRunResult, saveRun, stampedToday, stampToday, startingSettings, trainingNames } from "./training-records.js?v=4";
+import { createTapTraining } from "./tap-training.js?v=9";
+import { lastTrainingRun, renderRecords, renderRunResult, saveRun, stampedToday, stampToday, startingSettings, stepMaximumFor, trainingNames } from "./training-records.js?v=9";
 import { createTeacherDialogue } from "./teacher-dialogue.js";
 
 const byId = (id) => document.getElementById(id);
@@ -409,11 +409,15 @@ function makeSpeedQuestions() {
   return shuffle([...shuffle(addition).slice(0, 15), ...shuffle(subtraction).slice(0, 15)]);
 }
 
-function makeSums() {
-  return Array.from({ length: 15 }, (_, index) => {
-    const numbers = Array.from({ length: 3 + Math.floor(index / 5) }, () => 1 + Math.floor(Math.random() * 9));
+function makeSums(termCount) {
+  return Array.from({ length: 15 }, () => {
+    const numbers = Array.from({ length: termCount }, () => 1 + Math.floor(Math.random() * 9));
     return { text: `${numbers.join(" ＋ ")} ＝ ?`, answer: numbers.reduce((sum, value) => sum + value, 0) };
   });
+}
+
+function practiceQuestionSeconds(id, pace, step) {
+  return questionSeconds(pace) + (id === "sum" ? 3 + (step - 1) : 0);
 }
 
 function equationElement(question, answer = "?") {
@@ -431,7 +435,7 @@ function renderQuestion(animate = false) {
   const remembering = warmupIndex < warmup.length;
   const question = remembering ? warmup[warmupIndex] : questions[questionIndex];
   if (remembering || !question) stopQuestionTimer();
-  else startQuestionTimer(questionSeconds(practicePace) * 1000);
+  else startQuestionTimer(practiceQuestionSeconds(practiceId, practicePace, practiceStep) * 1000);
   const recall = practiceId === "recall";
   if (recall && !remembering && question) {
     question.answer = recallCards[warmup.length + questionIndex - practiceStep].answer;
@@ -514,7 +518,7 @@ function beginPractice(id = practiceId, { speak = true } = {}) {
     warmup = recallCards.slice(0, practiceStep);
     questions = recallCards.slice(practiceStep).map((card) => ({ ...card }));
   } else {
-    questions = id === "sum" ? makeSums() : id === "speed30" ? makeSpeedQuestions() : makeQuestions(20);
+    questions = id === "sum" ? makeSums(practiceStep + 2) : id === "speed30" ? makeSpeedQuestions() : makeQuestions(20);
   }
   practiceTeacher.say(id === "recall" ? "まずは答えを覚えるところから。焦らずに始めましょう。"
     : "一問ずつ、リズムをつかんでいきましょう。", { speak });
@@ -525,10 +529,10 @@ function beginPractice(id = practiceId, { speak = true } = {}) {
 function updatePracticeHeading() {
   byId("title").textContent = practiceId === "sprint20" ? "手書きで計算練習" : trainingNames[practiceId];
   const instructions = {
-    sprint20: "1桁どうしの計算20問。答えを書くと自動で読み取ります。",
+    sprint20: "四則演算（＋−÷×）を20問。答えを書くと自動で読み取ります。",
     speed30: "足し算と引き算を30問。時間内に書くと自動で読み取ります。",
     recall: `計算をしながら、少し前の答えを思い出します。現在は${practiceStep}問前です。`,
-    sum: "表示された数字をすべて足して、合計を書いてください。",
+    sum: `${practiceStep + 2}項の数字をすべて足して、合計を書いてください。`,
   };
   byId("helper").textContent = instructions[practiceId];
 }
@@ -553,7 +557,7 @@ function stopQuestionTimer() {
 function startQuestionTimer(milliseconds = questionRemaining) {
   cancelAnimationFrame(questionFrame);
   questionRemaining = milliseconds;
-  questionTime.max = questionSeconds(practicePace);
+  questionTime.max = practiceQuestionSeconds(practiceId, practicePace, practiceStep);
   questionTime.value = milliseconds / 1000;
   questionTime.hidden = false;
   if (!model || pauseDialog.open) return;
@@ -607,11 +611,14 @@ function advancePractice(correct) {
     const total = questions.length;
     const accuracy = correctAnswers / total;
     const previous = lastTrainingRun(practiceId);
-    const endStep = practiceId === "recall" ? nextSessionStep(accuracy, practiceStep, previous) : undefined;
+    const hasStep = stepMaximumFor(practiceId) > 0;
+    const endStep = hasStep ? ((practicePace === "最速" && accuracy >= .9)
+      || (practicePace === "ゆっくり" && accuracy < .7)
+      ? practiceStep : nextSessionStep(accuracy, practiceStep, previous, stepMaximumFor(practiceId))) : undefined;
     finishTraining({ id: practiceId, elapsed: Math.round(elapsedPractice), correct: correctAnswers,
-      total, startStep: practiceId === "recall" ? practiceStartStep : undefined,
+      total, startStep: hasStep ? practiceStartStep : undefined,
       endStep,
-      maxStep: practiceId === "recall" ? practiceStep : undefined,
+      maxStep: hasStep ? practiceStep : undefined,
       startPace: practicePace, endPace: endStep !== undefined && endStep !== practiceStep
         ? practicePace : nextSessionPace(accuracy, practicePace, previous) });
     return;
@@ -726,19 +733,20 @@ function startTraining(id) {
   selectedTraining = id;
   const { step, pace } = startingSettings(id);
   byId("intro-name").textContent = trainingNames[id];
-  byId("intro-prefix").textContent = ["recall", "shapes", "sequence"].includes(id)
-    ? "現在のステップは" : "現在のテンポは";
+  byId("intro-prefix").textContent = id === "sum" ? "現在の項数は"
+    : ["recall", "shapes", "sequence"].includes(id) ? "現在のステップは" : "現在のテンポは";
   byId("intro-step").textContent = id === "sequence" ? `位置${step + 2}個（${pace}）`
-    : ["recall", "shapes"].includes(id) ? `${step}バック（${pace}）` : pace;
+    : id === "sum" ? `${step + 2}項（${pace}）`
+      : ["recall", "shapes"].includes(id) ? `${step}バック（${pace}）` : pace;
   const descriptions = {
-    sprint20: "計算の答えを下の枠に書きます。20問続けましょう。", speed30: "足し算・引き算の答えを時間内に書きます。30問続けましょう。",
-    recall: "計算の答えを覚え、少し後で下の枠に書きます。", sum: "表示された数字を足し、答えを下の枠に書きます。",
+    sprint20: "四則演算（＋−÷×）を20問。答えを下の枠に書きます。", speed30: "足し算・引き算の答えを時間内に書きます。30問続けましょう。",
+    recall: "計算の答えを覚え、少し後で下の枠に書きます。", sum: "同じ項数の足し算を15問。項数は結果に応じて次回変わります。",
     multiples: "出た数字が倍数なら「はい」、違えば「いいえ」を押します。", shapes: "図形を覚え、少し前と同じなら「はい」、違えば「いいえ」を押します。",
     sequence: "光る場所を順番に覚え、光り終わったら同じ順で押します。", focus: "画面の問いを読み、時間内に「はい」「いいえ」で答えます。",
   };
   byId("intro-description").textContent = descriptions[id] + (id === "sequence"
     ? " 光り終わってから入力時間が始まります。"
-    : ` 1問の制限時間は約${questionSeconds(pace)}秒です。`);
+    : ` 1問の制限時間は約${practiceQuestionSeconds(id, pace, step)}秒です。`);
   byId("training-menu").hidden = true;
   byId("training-intro").hidden = false;
   byId("intro-start").focus({ preventScroll: true });

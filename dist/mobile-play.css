@@ -215,7 +215,7 @@ body[data-scene="tap"] #training-message.answer-miss {
 .result-levels li { padding: 3px 7px; border: 1px solid #c7d2cb; color: #60736b; font-size: .72rem; white-space: nowrap; }
 .result-levels li.current { border-color: #17665d; background: #17665d; color: #fff; font-weight: 800; }
 .writing .actions { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.writing .actions #clear { grid-column: 1 / -1; width: 100%; min-height: 36px; padding-block: 5px; }
+.writing .actions #clear { grid-column: 1 / -1; width: 100%; min-height: 56px; padding-block: 12px; font-weight: 800; }
 .result-step-path span { display: grid; place-items: center; font-size: 2.7rem; font-weight: 900; line-height: 1; }
 .result-step.is-revealed strong { animation: step-title .6s .3s ease-out both; }
 .result-step.is-revealed[data-direction="up"] .result-step-path span { animation: step-up 1.25s .65s cubic-bezier(.2,.85,.2,1) both; }

@@ -3,6 +3,12 @@ export const trainingNames = {
   multiples: "倍数ジャッジ", shapes: "図形リレー", sequence: "ひかりの順番", focus: "集中チャレンジ",
 };
 
+const stepMaximums = { recall: 8, shapes: 8, sequence: 8, sum: 6 };
+export const stepMaximumFor = (id) => stepMaximums[id] || 0;
+export function stepLabelFor(id, step) {
+  return id === "sequence" ? `位置${step + 2}個` : id === "sum" ? `${step + 2}項` : `${step}バック`;
+}
+
 const storageKey = "noutore.training.v1";
 const stampKey = "noutore.stamps.v1";
 let temporaryStamp;
@@ -28,7 +34,7 @@ export function startingSettings(id) {
   const step = last?.endStep ?? last?.nextStep ?? last?.nextLevel ?? 1;
   const pace = last?.endPace ?? (last ? (last.correct / Math.max(1, last.total) >= .8 ? "速"
     : last.correct / Math.max(1, last.total) <= .4 ? "ゆっくり" : "ふつう") : "ふつう");
-  return { step: Math.max(1, Math.min(8, Number.isInteger(step) ? step : 1)), pace };
+  return { step: Math.max(1, Math.min(stepMaximumFor(id) || 8, Number.isInteger(step) ? step : 1)), pace };
 }
 
 function dayKey(date = new Date()) {
@@ -82,7 +88,7 @@ export function saveRun(run) {
   return { current, previous: previous.filter((entry) => entry.id === run.id), saved };
 }
 
-function renderLineChart(container, entries) {
+function renderLineChart(container, entries, id) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   const width = Math.max(360, entries.length * 64 + 80);
@@ -91,23 +97,30 @@ function renderLineChart(container, entries) {
   svg.style.maxWidth = "none";
   svg.setAttribute("aria-hidden", "true");
   const paceOrder = ["ゆっくり", "ふつう", "速", "かなり速", "最速"];
-  const values = entries.map((run) => Math.max(0, paceOrder.indexOf(run.endPace || run.startPace)));
-  const point = (value, index) => ({ x: 60 + index * (width - 90) / Math.max(1, entries.length - 1),
-    y: 185 - value * 36 });
+  const stepMaximum = stepMaximumFor(id);
+  const values = stepMaximum ? entries.map((run) => Math.max(1, Math.min(stepMaximum, run.endStep ?? run.startStep ?? 1)))
+    : entries.map((run) => Math.max(0, paceOrder.indexOf(run.endPace || run.startPace)));
+  const low = stepMaximum ? 1 : 0;
+  const high = stepMaximum || 4;
+  const point = (value, index) => ({ x: 82 + index * (width - 112) / Math.max(1, entries.length - 1),
+    y: 185 - (value - low) * 144 / (high - low) });
   const make = (tag, attributes) => {
     const element = document.createElementNS(ns, tag);
     for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
     svg.append(element);
     return element;
   };
-  for (const [value, caption] of [[0, "遅"], [2, "普"], [4, "速"]]) {
+  const axisLevels = stepMaximum ? Array.from({ length: stepMaximum }, (_, index) =>
+    [index + 1, stepLabelFor(id, index + 1)]) : [[0, "遅"], [2, "普"], [4, "速"]];
+  for (const [value, caption] of axisLevels) {
     const y = point(value, 0).y;
-    make("line", { x1: 60, y1: y, x2: width - 30, y2: y, fill: "none", class: "chart-grid-line" });
-    const label = make("text", { x: 45, y: y + 5, "text-anchor": "end", class: "chart-axis-label chart-speed-label" });
+    make("line", { x1: 82, y1: y, x2: width - 30, y2: y, fill: "none", class: "chart-grid-line" });
+    const label = make("text", { x: 72, y: y + 5, "text-anchor": "end",
+      class: stepMaximum ? "chart-axis-label chart-step-label" : "chart-axis-label chart-speed-label" });
     label.textContent = caption;
   }
-  make("line", { x1: 60, y1: 25, x2: 60, y2: 185, fill: "none", class: "chart-axis-line" });
-  make("line", { x1: 60, y1: 185, x2: width - 20, y2: 185, fill: "none", class: "chart-axis-line" });
+  make("line", { x1: 82, y1: 25, x2: 82, y2: 185, fill: "none", class: "chart-axis-line" });
+  make("line", { x1: 82, y1: 185, x2: width - 20, y2: 185, fill: "none", class: "chart-axis-line" });
   if (entries.length) {
     const path = make("polyline", { points: values.map((value, index) => {
       const { x, y } = point(value, index);
@@ -126,8 +139,8 @@ function renderLineChart(container, entries) {
     });
   }
   container.replaceChildren(svg);
-  container.setAttribute("aria-label", `練習の速さの推移。${entries.map((run, index) =>
-    `${run.day} ${paceOrder[values[index]]}`).join("、")}`);
+  container.setAttribute("aria-label", `${stepMaximum ? "ステップ" : "練習の速さ"}の推移。${entries.map((run, index) =>
+    `${run.day} ${stepMaximum ? stepLabelFor(id, values[index]) : paceOrder[values[index]]}`).join("、")}`);
 }
 
 function renderTrend(panel, runs, id) {
@@ -137,7 +150,7 @@ function renderTrend(panel, runs, id) {
   chart.hidden = !entries.length;
   empty.hidden = !!entries.length;
   empty.textContent = `${trainingNames[id]}の記録はまだありません。`;
-  if (entries.length) renderLineChart(chart, entries);
+  if (entries.length) renderLineChart(chart, entries, id);
 }
 
 export function renderRunResult(panel, { current, saved }) {
@@ -152,7 +165,7 @@ export function renderRunResult(panel, { current, saved }) {
   const direction = after > before ? "up" : after < before ? "down" : "hold";
   const title = memory ? { up: "ステップアップ！", hold: "ステップ据え置き", down: "ステップダウン" }
     : { up: "テンポアップ！", hold: "テンポ据え置き", down: "テンポダウン" };
-  const stepLabel = (step) => current.id === "sequence" ? `位置${step + 2}個` : `${step}バック`;
+  const stepLabel = (step) => stepLabelFor(current.id, step);
   const next = memory ? `${stepLabel(current.endStep)}（${current.endPace}）` : `${current.endPace}のテンポ`;
   const step = find("result-step");
   step.dataset.direction = direction;
@@ -160,9 +173,12 @@ export function renderRunResult(panel, { current, saved }) {
   void step.offsetWidth;
   step.classList.add("is-revealed");
   find("result-step-icon").textContent = direction === "up" ? "↑" : direction === "down" ? "↓" : "→";
-  const ceiling = memory ? current.startStep === 8 && accuracy >= 90
-    : current.startPace === "最速" && accuracy >= 90;
-  const resultTitle = ceiling ? (memory ? "最高ステップを維持" : "最速テンポを維持") : title[direction];
+  const maximumStep = stepMaximumFor(current.id) || 8;
+  const ceiling = (current.startPace === "最速" || (memory && current.startStep === maximumStep)) && accuracy >= 90;
+  const floor = (current.startPace === "ゆっくり" || (memory && current.startStep === 1
+    && current.endPace === current.startPace)) && accuracy < 70;
+  const resultTitle = ceiling ? (current.startPace === "最速" ? "最速テンポを維持" : "最高ステップを維持")
+    : floor ? (current.startPace === "ゆっくり" ? "ゆっくりテンポを維持" : "最初のステップを維持") : title[direction];
   find("result-step-title").textContent = resultTitle;
   find("result-step-before").textContent = memory
     ? `今回 ${stepLabel(current.startStep)}（${current.startPace}）` : `今回 ${current.startPace}`;
@@ -170,7 +186,7 @@ export function renderRunResult(panel, { current, saved }) {
   nextValue.textContent = next;
   find("result-step-detail").replaceChildren("次回 ", nextValue);
   const levels = memory
-    ? Array.from({ length: 8 }, (_, index) => ({ label: current.id === "sequence" ? `位置${index + 3}個` : `${index + 1}バック`, value: index + 1 }))
+    ? Array.from({ length: maximumStep }, (_, index) => ({ label: stepLabel(index + 1), value: index + 1 }))
     : Object.entries(paceOrder).map(([label, value]) => ({ label, value }));
   find("result-levels").replaceChildren(...levels.map(({ label, value }) => {
     const item = document.createElement("li");
@@ -180,8 +196,8 @@ export function renderRunResult(panel, { current, saved }) {
   }));
   const condition = find("result-next-condition");
   const score = current.total ? current.correct / current.total : NaN;
-  const waitingForUp = score >= .9 && after === before && (!memory || before < 8);
-  const waitingForDown = score < .7 && after === before && (!memory || before > 1);
+  const waitingForUp = score >= .9 && after === before && current.startPace !== "最速" && (!memory || before < maximumStep);
+  const waitingForDown = score < .7 && after === before && current.startPace !== "ゆっくり" && (!memory || before > 1);
   condition.hidden = !waitingForUp && !waitingForDown;
   condition.dataset.direction = waitingForUp ? "up" : "down";
   condition.textContent = waitingForUp
