@@ -1,5 +1,5 @@
-import { focusSeconds, nextSessionPace, nextSessionStep, paceDelayFromStart, questionSeconds } from "./adaptive-pace.js";
-import { trainingNames } from "./training-records.js";
+import { focusSeconds, nextSessionPace, nextSessionStep, paceDelayFromStart, questionSeconds } from "./adaptive-pace.js?v=3";
+import { lastTrainingRun, trainingNames } from "./training-records.js?v=4";
 
 const symbols = ["●", "▲", "■", "◆", "✦", "⬟"];
 const pick = (values) => values[Math.floor(Math.random() * values.length)];
@@ -159,6 +159,7 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
   function displayRound() {
     count.textContent = run.id === "focus" ? `${run.correct}問連続正解` : `${run.index + 1} / ${run.total} 問`;
     status.textContent = "";
+    status.classList.remove("answer-correct", "answer-miss", "sequence-correct", "sequence-miss");
   }
 
   function showFocus() {
@@ -177,7 +178,7 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     const remaining = run.deadline - now;
     focusMeter.value = Math.max(0, remaining / 1000);
     if (remaining <= 0) {
-      if (run.id === "focus") finish("時間切れ");
+      if (run.id === "focus") showFocusMiss("時間切れ");
       else if (run.id === "sequence") completeSequence(false, "時間切れ。次の並びに進みます。");
       else answer(null);
     }
@@ -187,7 +188,7 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
   function answer(value) {
     if (run?.phase !== "answer" || run.pausedAt !== undefined) return;
     if (performance.now() >= run.deadline) {
-      if (run.id === "focus") { finish("時間切れ"); return; }
+      if (run.id === "focus") { showFocusMiss("時間切れ"); return; }
       value = null;
     }
     run.phase = "feedback";
@@ -201,10 +202,12 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     }
     run.index++;
     if (run.id === "focus" && !correct) {
-      finish("判定が違いました");
+      showFocusMiss(value === null ? "時間切れ" : "判定が違いました");
       return;
     }
-    status.textContent = correct ? "正解！" : value === null ? "時間切れ。次の問題へ進みます。"
+    status.textContent = correct ? "正解！" : "ミス";
+    status.classList.add(correct ? "answer-correct" : "answer-miss");
+    if (!correct) rule.textContent = value === null ? "時間切れ。次の問題へ進みます。"
       : `正解は「${run.answer ? yes.textContent : no.textContent}」でした。`;
     if (run.index === 5) teacher.say("ここまで集中できています。次の一問に意識を向けましょう。");
     later(() => {
@@ -212,7 +215,17 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
       else if (run.index === run.total) finish();
       else if (run.id === "shapes") showShape();
       else showMultiple();
-    }, paceDelayFromStart(run.outcomes, run.id === "focus" ? 170 : 430, run.startPace));
+    }, paceDelayFromStart(run.outcomes, run.id === "focus" ? 760 : 850, run.startPace));
+  }
+
+  function showFocusMiss(reason) {
+    cancelAnimationFrame(frame);
+    run.phase = "feedback";
+    no.disabled = yes.disabled = true;
+    status.textContent = "ミス";
+    status.classList.add("answer-miss");
+    rule.textContent = reason;
+    later(() => finish(reason), 850);
   }
 
   function showSequence() {
@@ -305,11 +318,15 @@ export function createTapTraining(panel, sound, teacher, onComplete) {
     run.phase = "done";
     const elapsed = Math.round(performance.now() - run.started);
     const total = run.id === "focus" ? run.correct + 1 : run.total;
+    const accuracy = run.correct / total;
+    const previous = lastTrainingRun(run.id);
+    const endStep = run.startStep ? nextSessionStep(accuracy, run.startStep, previous) : undefined;
     onComplete({ id: run.id, elapsed, correct: run.correct, total,
       startStep: run.startStep,
-      endStep: run.startStep ? nextSessionStep(run.correct / total, run.startStep) : undefined,
+      endStep,
       maxStep: run.maxStep,
-      startPace: run.startPace, endPace: nextSessionPace(run.correct / total, run.startPace), reason });
+      startPace: run.startPace, endPace: endStep !== undefined && endStep !== run.startStep
+        ? run.startPace : nextSessionPace(accuracy, run.startPace, previous), reason });
   }
 
   no.addEventListener("click", () => answer(false));

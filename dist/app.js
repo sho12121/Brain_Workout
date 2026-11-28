@@ -1,8 +1,8 @@
 import { playCorrectSound, prepareCorrectSound, stopCorrectSound } from "./practice-audio.js";
-import { nextSessionPace, nextSessionStep, paceDelayFromStart, questionSeconds } from "./adaptive-pace.js";
+import { nextSessionPace, nextSessionStep, paceDelayFromStart, questionSeconds } from "./adaptive-pace.js?v=3";
 import { pendingRecognitionTargets, recordRecognitionMiss, resolveRecognitionMiss } from "./recognition-priority.js";
-import { createTapTraining } from "./tap-training.js";
-import { renderRecords, renderRunResult, saveRun, stampedToday, stampToday, startingSettings, trainingNames } from "./training-records.js";
+import { createTapTraining } from "./tap-training.js?v=4";
+import { lastTrainingRun, renderRecords, renderRunResult, saveRun, stampedToday, stampToday, startingSettings, trainingNames } from "./training-records.js?v=4";
 import { createTeacherDialogue } from "./teacher-dialogue.js";
 
 const byId = (id) => document.getElementById(id);
@@ -605,11 +605,15 @@ function advancePractice(correct) {
   if (questionIndex === questions.length) {
     pausePracticeClock();
     const total = questions.length;
+    const accuracy = correctAnswers / total;
+    const previous = lastTrainingRun(practiceId);
+    const endStep = practiceId === "recall" ? nextSessionStep(accuracy, practiceStep, previous) : undefined;
     finishTraining({ id: practiceId, elapsed: Math.round(elapsedPractice), correct: correctAnswers,
       total, startStep: practiceId === "recall" ? practiceStartStep : undefined,
-      endStep: practiceId === "recall" ? (total ? nextSessionStep(correctAnswers / total, practiceStep) : practiceStep) : undefined,
+      endStep,
       maxStep: practiceId === "recall" ? practiceStep : undefined,
-      startPace: practicePace, endPace: total ? nextSessionPace(correctAnswers / total, practicePace) : practicePace });
+      startPace: practicePace, endPace: endStep !== undefined && endStep !== practiceStep
+        ? practicePace : nextSessionPace(accuracy, practicePace, previous) });
     return;
   }
   if (questionIndex === Math.floor(questions.length / 2)) {

@@ -19,6 +19,10 @@ function history() {
   }
 }
 
+export function lastTrainingRun(id) {
+  return history().findLast((run) => run.id === id);
+}
+
 export function startingSettings(id) {
   const last = history().findLast((run) => run.id === id);
   const step = last?.endStep ?? last?.nextStep ?? last?.nextLevel ?? 1;
@@ -127,7 +131,13 @@ function renderLineChart(container, entries) {
 }
 
 function renderTrend(panel, runs, id) {
-  renderLineChart(panel.querySelector("#record-chart"), runs.filter((run) => run.id === id).slice(-10));
+  const entries = runs.filter((run) => run.id === id).slice(-10);
+  const chart = panel.querySelector("#record-chart");
+  const empty = panel.querySelector("#record-chart-empty");
+  chart.hidden = !entries.length;
+  empty.hidden = !!entries.length;
+  empty.textContent = `${trainingNames[id]}の記録はまだありません。`;
+  if (entries.length) renderLineChart(chart, entries);
 }
 
 export function renderRunResult(panel, { current, saved }) {
@@ -168,10 +178,19 @@ export function renderRunResult(panel, { current, saved }) {
     if (value === after) { item.className = "current"; item.setAttribute("aria-current", "step"); }
     return item;
   }));
+  const condition = find("result-next-condition");
+  const score = current.total ? current.correct / current.total : NaN;
+  const waitingForUp = score >= .9 && after === before && (!memory || before < 8);
+  const waitingForDown = score < .7 && after === before && (!memory || before > 1);
+  condition.hidden = !waitingForUp && !waitingForDown;
+  condition.dataset.direction = waitingForUp ? "up" : "down";
+  condition.textContent = waitingForUp
+    ? `もう一度続けて90%以上なら${memory ? "ステップ" : "テンポ"}アップ`
+    : waitingForDown ? `次回も70%未満なら${memory ? "ステップ" : "テンポ"}ダウン` : "";
   find("session-detail").textContent = saved ? "" : "今回の記録は保存できませんでした。";
   const encouragement = direction === "up" ? "よくできました！"
     : direction === "down" ? "次は落ち着いていきましょう。" : "今日もよく頑張りました。";
-  return current.total ? `お疲れさまでした。正解率${accuracy}パーセント。${resultTitle} ${encouragement}`
+  return current.total ? `お疲れさまでした。正解率${accuracy}パーセント。${resultTitle} ${condition.hidden ? "" : condition.textContent + "。"} ${encouragement}`
     : "お疲れさまでした。今回は手書きを採点できませんでした。次はゆっくり試しましょう。";
 }
 
@@ -212,7 +231,7 @@ export function renderRecords(panel) {
   panel.querySelector("#record-prev-month").onclick = () => { recordMonthOffset--; drawCalendar(); };
   panel.querySelector("#record-next-month").onclick = () => { if (recordMonthOffset < 0) recordMonthOffset++; drawCalendar(); };
   const tabs = panel.querySelector("#record-mode-tabs");
-  const ids = [...new Set(runs.map((run) => run.id))];
+  const ids = Object.keys(trainingNames).filter((id) => id !== "sprint100");
   let selected = tabs.querySelector('[aria-selected="true"]')?.dataset.mode || runs.at(-1)?.id;
   if (!ids.includes(selected)) selected = ids[0];
   const chooseMode = (id) => {
@@ -237,7 +256,5 @@ export function renderRecords(panel) {
   const nextMode = panel.querySelector("#record-next-mode");
   nextMode.hidden = ids.length < 2;
   nextMode.onclick = () => chooseMode(ids[(ids.indexOf(selected) + 1) % ids.length]);
-  panel.querySelector("#record-chart-empty").hidden = !!runs.length;
-  panel.querySelector("#record-chart").hidden = !runs.length;
-  if (runs.length) chooseMode(selected);
+  chooseMode(selected);
 }

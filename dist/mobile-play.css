@@ -96,11 +96,18 @@ body[data-scene="tap"] #training-panel { -webkit-touch-callout: none; }
 .intro-actions .button { flex: 1; min-height: 60px; }
 
 .session-card { text-align: center; }
+.result-next-condition { margin: 12px auto 16px; padding: 12px 14px; max-width: 480px; border: 2px solid #1f6b5d; color: #175747; background: #eaf5ec; font-size: clamp(1rem, 4.6vw, 1.25rem); font-weight: 800; line-height: 1.4; }
+.result-next-condition[data-direction="down"] { border-color: #a36b46; color: #865037; background: #fff4e9; }
 .training-game { position: relative; }
+.training-game #training-rule { color: #173c36; font-size: clamp(1.2rem, 3vw, 1.65rem); font-weight: 800; line-height: 1.35; }
 #training-message.sequence-correct,
 #training-message.sequence-miss,
+#training-message.answer-correct,
+#training-message.answer-miss,
 body[data-scene="tap"] #training-message.sequence-correct,
-body[data-scene="tap"] #training-message.sequence-miss {
+body[data-scene="tap"] #training-message.sequence-miss,
+body[data-scene="tap"] #training-message.answer-correct,
+body[data-scene="tap"] #training-message.answer-miss {
   position: absolute;
   inset: 50% 10px auto;
   z-index: 5;
@@ -117,7 +124,8 @@ body[data-scene="tap"] #training-message.sequence-miss {
   transform: translateY(-50%);
   animation: sequence-correct-pop 420ms cubic-bezier(.2, .9, .25, 1) both;
 }
-#training-message.sequence-correct::before {
+#training-message.sequence-correct::before,
+#training-message.answer-correct::before {
   content: "";
   display: block;
   width: min(70vw, 380px);
@@ -125,7 +133,8 @@ body[data-scene="tap"] #training-message.sequence-miss {
   margin: auto;
   background: url("./images/正解.png") center / contain no-repeat;
 }
-#training-message.sequence-miss::before {
+#training-message.sequence-miss::before,
+#training-message.answer-miss::before {
   content: "";
   display: block;
   width: min(70vw, 380px);
@@ -202,7 +211,7 @@ body[data-scene="tap"] #training-message.sequence-miss {
 .result-step-path p { margin: 0; font-size: clamp(.82rem, 3.3vw, 1rem); line-height: 1.35; }
 .result-step-path p:last-child { font-weight: 800; }
 .result-step-path p:last-child strong { display: inline; color: #174f43; font-size: 1.2em; }
-.result-levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: -7px auto 13px; padding: 0; list-style: none; }
+.result-levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 0 auto 13px; padding: 0; list-style: none; }
 .result-levels li { padding: 3px 7px; border: 1px solid #c7d2cb; color: #60736b; font-size: .72rem; white-space: nowrap; }
 .result-levels li.current { border-color: #17665d; background: #17665d; color: #fff; font-weight: 800; }
 .writing .actions { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
@@ -424,6 +433,7 @@ body[data-scene="tap"] #training-message.sequence-miss {
     font-size: .86rem;
     line-height: 1.3;
   }
+  body[data-scene="tap"] #training-rule { font-size: clamp(1.08rem, 5.2vw, 1.4rem); line-height: 1.25; }
   body[data-scene="tap"] #training-coach {
     position: absolute;
     inset: auto 9px 8px;
@@ -538,7 +548,9 @@ body[data-scene="tap"] #training-message.sequence-miss {
   body[data-scene="session"] .result-accuracy { margin: 5px 0; gap: 4px; }
   body[data-scene="session"] .result-accuracy-gauge { width: min(25dvh, 190px); }
   body[data-scene="session"] .result-step { margin-bottom: 5px; padding: 6px 8px; }
-  body[data-scene="session"] .result-levels { margin: 0 auto 4px; gap: 3px; }
+  body[data-scene="session"] .result-next-condition { margin: 8px auto 10px; padding: 7px 10px; }
+  body[data-scene="session"] .result-levels { flex-wrap: nowrap; justify-content: flex-start; width: 100%; max-width: 100%; margin: 0 auto 4px; gap: 3px; overflow-x: auto; scrollbar-width: thin; }
+  body[data-scene="session"] .result-levels li { flex: 0 0 auto; }
   body[data-scene="session"] .result-levels li { padding: 2px 5px; font-size: .65rem; }
   body[data-scene="session"] .session-card .coach { margin: 4px 0; min-height: 74px; overflow: hidden; }
   body[data-scene="session"] .session-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 4px; }

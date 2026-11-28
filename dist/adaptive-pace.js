@@ -15,16 +15,20 @@ export function paceDelay(outcomes, base, minimum = 100) {
   return Math.max(minimum, Math.round(base * factor));
 }
 
-export function nextSessionStep(accuracy, current, maximum = 8) {
-  if (accuracy >= 0.9) return Math.min(maximum, current + 1);
-  if (accuracy < 0.7) return Math.max(1, current - 1);
+export function nextSessionStep(accuracy, current, previous, maximum = 8) {
+  const previousAccuracy = previous?.total > 0 && previous.startStep === current
+    ? previous.correct / previous.total : null;
+  if (accuracy >= 0.9 && previousAccuracy >= 0.9) return Math.min(maximum, current + 1);
+  if (accuracy < 0.7 && previousAccuracy !== null && previousAccuracy < 0.7) return Math.max(1, current - 1);
   return current;
 }
 
-export function nextSessionPace(accuracy, current) {
+export function nextSessionPace(accuracy, current, previous) {
   const index = Math.max(0, paceNames.indexOf(current));
-  if (accuracy >= 0.9) return paceNames[Math.min(paceNames.length - 1, index + 1)];
-  if (accuracy < 0.7) return paceNames[Math.max(0, index - 1)];
+  if (accuracy >= 0.9 && previous?.endPace === current && previous.total > 0
+    && previous.correct / previous.total >= 0.9) return paceNames[Math.min(paceNames.length - 1, index + 1)];
+  if (accuracy < 0.7 && previous?.endPace === current && previous.total > 0
+    && previous.correct / previous.total < 0.7) return paceNames[Math.max(0, index - 1)];
   return paceNames[index];
 }
 
