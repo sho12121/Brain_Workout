@@ -363,11 +363,11 @@ let playingSound;
 const turnModes = {
   normal: {
     travel: 590, settle: 210, audioOffset: .08,
-    audio: new Audio('audio/study-journal/A_single_thick_antiq_%231-1795941364533.mp3')
+    audio: new Audio('A_single_thick_antiq_%231-1795941364533.mp3')
   },
   fast: {
     travel: 320, settle: 110, audioOffset: .14,
-    audio: new Audio('audio/study-journal/A_single_thick_antiq_%232-1795941364534.mp3')
+    audio: new Audio('A_single_thick_antiq_%232-1795941364534.mp3')
   }
 };
 for (const mode of Object.values(turnModes)) mode.audio.preload = 'auto';

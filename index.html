@@ -6,16 +6,16 @@
   <meta name="theme-color" content="#120d09">
   <meta name="description" content="扉を開け、アンティークな書斎で旅の手帖をめくる。">
   <title>旅の手帖 | 書斎</title>
-  <link rel="stylesheet" href="study-journal.css">
-  <script defer src="study-journal-paper.js"></script>
-  <script defer src="study-journal-book.js"></script>
-  <script defer src="study-journal-entrance.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="paper.js"></script>
+  <script defer src="book.js"></script>
+  <script defer src="entrance.js"></script>
 </head>
 <body>
   <main class="stage" data-scene="title" aria-label="旅の手帖">
     <section id="study" class="study" aria-label="書斎" inert>
       <div id="book" class="book" tabindex="-1" role="group" aria-label="机の上の旅の手帖" aria-describedby="book-help">
-        <img src="images/study-journal/Book_Table.png" width="1840" height="1040" fetchpriority="high" alt="" draggable="false">
+        <img src="Book_Table.png" width="1840" height="1040" fetchpriority="high" alt="" draggable="false">
         <canvas id="pages" aria-hidden="true"></canvas>
         <button type="button" id="previous" class="paper-action previous" disabled><span class="visually-hidden">前の頁</span></button>
         <button type="button" id="next" class="paper-action next" disabled><span class="visually-hidden">次の頁</span></button>
@@ -30,8 +30,8 @@
       <output id="position" class="visually-hidden" aria-live="polite">01 / 06</output>
       <section class="visually-hidden" id="transcript" aria-label="見開きの内容"></section>
     </section>
-    <video id="entrance" class="entrance" src="videos/study-journal/Closed_wooden_doors_in_hallway_d4516391_1080p.mp4"
-      poster="images/study-journal/entrance-first-frame.png" preload="auto" playsinline aria-hidden="true"></video>
+    <video id="entrance" class="entrance" src="Closed_wooden_doors_in_hallway_d4516391_1080p.mp4"
+      poster="entrance-first-frame.png" preload="auto" playsinline aria-hidden="true"></video>
     <section id="title-screen" class="title-screen" aria-labelledby="game-title">
       <div class="title-lockup">
         <span class="emblem" aria-hidden="true">✧</span>
